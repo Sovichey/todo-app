@@ -14,6 +14,7 @@ import {
   Heart,
   History,
   MoreVertical,
+  Pencil,
   Search,
   Sparkles,
   Target,
@@ -594,7 +595,7 @@ export default function Page() {
                 {filteredTasks.map((task) => (
                   <div
                     key={task.id}
-                    className="relative overflow-hidden rounded-xl bg-white p-4 shadow-sm transition-all duration-300 hover:shadow-md"
+                    className="relative overflow-visible rounded-xl bg-white p-4 shadow-sm transition-all duration-300 hover:shadow-md"
                   >
                     <div className="absolute inset-y-0 left-0 w-1 bg-[#006c49]" />
                     <div className="flex items-start gap-3">
@@ -616,17 +617,23 @@ export default function Page() {
                               type="button"
                               aria-label={`Actions for ${task.title}`}
                               onClick={() => setOpenTaskMenuId((current) => (current === task.id ? null : task.id))}
-                              className="shrink-0 rounded p-1 text-[#77767e] hover:bg-[#f2f4f6] hover:text-[#191c1e]"
+                              className={[
+                                "shrink-0 rounded-lg border p-1.5 transition-colors",
+                                openTaskMenuId === task.id
+                                  ? "border-[#191c1e] bg-[#f2f4f6] text-[#191c1e]"
+                                  : "border-transparent text-[#77767e] hover:border-[#191c1e] hover:bg-[#f2f4f6] hover:text-[#191c1e]",
+                              ].join(" ")}
                             >
                               <MoreVertical className="h-[18px] w-[18px]" />
                             </button>
                             {openTaskMenuId === task.id && (
-                              <div className="absolute right-0 top-9 z-20 flex w-32 flex-col overflow-hidden rounded-lg border border-[#e6e8ea] bg-white py-1 shadow-lg">
+                              <div className="absolute right-0 top-11 z-30 flex w-32 flex-col overflow-hidden rounded-xl border border-[#e6e8ea] bg-white py-1 shadow-[0_10px_24px_rgba(25,28,30,0.14)]">
                                 <button
                                   type="button"
                                   onClick={() => handleEditTask(task)}
-                                  className="px-3 py-2 text-left text-[12px] font-medium text-[#191c1e] hover:bg-[#f2f4f6]"
+                                  className="flex h-9 w-full items-center gap-2 whitespace-nowrap px-3 text-left text-[12px] font-medium text-[#191c1e] hover:bg-[#f2f4f6]"
                                 >
+                                  <Pencil className="h-3.5 w-3.5 text-[#46464d]" />
                                   Edit task
                                 </button>
                                 <button
@@ -635,7 +642,7 @@ export default function Page() {
                                     setTaskList((previous) => previous.filter((item) => item.id !== task.id));
                                     setOpenTaskMenuId(null);
                                   }}
-                                  className="flex items-center gap-2 px-3 py-2 text-left text-[12px] font-medium text-[#ba1a1a] hover:bg-[#ffdad6]/40"
+                                  className="flex h-9 w-full items-center gap-2 whitespace-nowrap px-3 text-left text-[12px] font-medium text-[#ba1a1a] hover:bg-[#ffdad6]/40"
                                 >
                                   <Trash2 className="h-3.5 w-3.5" />
                                   Delete task
@@ -936,7 +943,7 @@ export default function Page() {
               onClick={() => setActiveTab("new-task")}
               className={[
                 "flex min-h-[44px] min-w-[44px] flex-col items-center justify-center py-1 transition-colors",
-                activeTab === "new-task" ? "text-[#080c21]" : "text-[#46464d]",
+                activeTab === "new-task" ? "font-semibold text-[#006c49]" : "text-[#46464d]",
               ].join(" ")}
             >
               <CheckCircle2 className="h-[22px] w-[22px]" />
@@ -947,7 +954,7 @@ export default function Page() {
               onClick={() => setActiveTab("done")}
               className={[
                 "flex min-h-[44px] min-w-[44px] flex-col items-center justify-center py-1 transition-colors",
-                activeTab === "done" ? "text-[#080c21]" : "text-[#46464d]",
+                activeTab === "done" ? "font-semibold text-[#006c49]" : "text-[#46464d]",
               ].join(" ")}
             >
               <Target className="h-[22px] w-[22px]" />
@@ -958,7 +965,7 @@ export default function Page() {
               onClick={() => setActiveTab("analytics")}
               className={[
                 "flex min-h-[44px] min-w-[44px] flex-col items-center justify-center py-1 transition-colors",
-                activeTab === "analytics" ? "text-[#080c21]" : "text-[#46464d]",
+                activeTab === "analytics" ? "font-semibold text-[#006c49]" : "text-[#46464d]",
               ].join(" ")}
             >
               <BarChart3 className="h-[22px] w-[22px]" />
