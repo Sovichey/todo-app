@@ -1,0 +1,972 @@
+"use client";
+
+import {
+  BarChart3,
+  Bolt,
+  BriefcaseBusiness,
+  CalendarDays,
+  Check,
+  CheckCheck,
+  CheckCircle2,
+  Clock3,
+  CirclePlus,
+  FolderSearch,
+  Heart,
+  History,
+  MoreVertical,
+  Search,
+  Sparkles,
+  Target,
+  TimerReset,
+  Trash2,
+  TrendingUp,
+  Undo2,
+  Users,
+} from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+
+type Priority = "High" | "Low" | "P2" | "P3";
+type Category = "Work" | "Personal" | "People" | "Strategy" | "Audit" | "Maintenance";
+
+type Task = {
+  id: number;
+  title: string;
+  category?: Category;
+  priority?: Priority;
+  date: string;
+  deadlineTime?: string;
+  urgent: boolean;
+};
+
+type CompletedTask = {
+  id: number;
+  title: string;
+  category: Category;
+  priority: Priority;
+  added: string;
+  completedAt: string;
+  elapsed: string;
+  group: "Today" | "Yesterday" | "Earlier this week";
+};
+
+const initialTasks: Task[] = [
+  {
+    id: 1,
+    title: "Finalize Q3 design sprint presentation",
+    category: "Work",
+    priority: "High",
+    date: "2026-09-21",
+    urgent: true,
+  },
+  {
+    id: 2,
+    title: "Review backend API documentation",
+    category: "Work",
+    priority: "High",
+    date: "2026-09-22",
+    urgent: true,
+  },
+  {
+    id: 3,
+    title: "Schedule team 1-on-1s for monthly sync",
+    category: "People",
+    priority: "Low",
+    date: "2026-09-25",
+    urgent: false,
+  },
+  {
+    id: 4,
+    title: "Submit health insurance reimbursement claim",
+    category: "Personal",
+    priority: "Low",
+    date: "2026-09-28",
+    urgent: false,
+  },
+];
+
+const completedGroups: CompletedTask[] = [
+  {
+    id: 11,
+    title: "Review quarterly design tokens and elevation states",
+    category: "Strategy",
+    priority: "P2",
+    added: "Added Oct 20",
+    completedAt: "Today, 11:15 AM",
+    elapsed: "Completed in 2 days",
+    group: "Today",
+  },
+  {
+    id: 12,
+    title: "Ship analytics sparkline micro-interactions",
+    category: "Audit",
+    priority: "P3",
+    added: "Added Oct 19",
+    completedAt: "Yesterday, 4:45 PM",
+    elapsed: "Completed in 1 day",
+    group: "Yesterday",
+  },
+  {
+    id: 13,
+    title: "Prepare product specification for team sync",
+    category: "Strategy",
+    priority: "P2",
+    added: "Added Oct 16",
+    completedAt: "Yesterday, 1:10 PM",
+    elapsed: "Completed in 4 days",
+    group: "Yesterday",
+  },
+  {
+    id: 14,
+    title: "Audit dark surface accessibility contrast ratios",
+    category: "Audit",
+    priority: "P3",
+    added: "Added Oct 13",
+    completedAt: "Mon, 3:20 PM",
+    elapsed: "Completed in 6 days",
+    group: "Earlier this week",
+  },
+  {
+    id: 15,
+    title: "Clean up unreferenced SVG vector assets",
+    category: "Maintenance",
+    priority: "P3",
+    added: "Added Oct 14",
+    completedAt: "Mon, 5:12 PM",
+    elapsed: "Completed in 3 days",
+    group: "Earlier this week",
+  },
+];
+
+const filters = ["All", "Work", "Personal", "Urgent"] as const;
+const doneFilters = ["All", "Work", "Personal", "Urgent"] as const;
+const STORAGE_KEY = "focuspulse-activity";
+
+function formatDeadline(value: string) {
+  if (!value) return "No deadline";
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return value;
+
+  const deadline = new Date(`${value}T00:00:00`);
+  const today = new Date();
+  const todayStart = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+  const differenceInDays = Math.round((deadline.getTime() - todayStart.getTime()) / 86400000);
+
+  if (differenceInDays === -1) return "Yesterday";
+  if (differenceInDays === 0) return "Today";
+  if (differenceInDays === 1) return "Tomorrow";
+
+  return deadline.toLocaleDateString("en-GB");
+}
+
+function formatDeadlineTime(value?: string) {
+  if (!value) return "";
+
+  const [hours, minutes] = value.split(":").map(Number);
+  if (Number.isNaN(hours) || Number.isNaN(minutes)) return value;
+
+  const period = hours >= 12 ? "PM" : "AM";
+  const displayHour = hours % 12 || 12;
+  return `${displayHour}:${String(minutes).padStart(2, "0")} ${period}`;
+}
+
+export default function Page() {
+  const [activeTab, setActiveTab] = useState<"new-task" | "done" | "analytics">("new-task");
+  const [isAddFormOpen, setIsAddFormOpen] = useState(false);
+  const [openTaskMenuId, setOpenTaskMenuId] = useState<number | null>(null);
+  const [editingTaskId, setEditingTaskId] = useState<number | null>(null);
+  const [quickInput, setQuickInput] = useState("");
+  const [newTaskDeadline, setNewTaskDeadline] = useState("");
+  const [newTaskDeadlineTime, setNewTaskDeadlineTime] = useState("");
+  const [newTaskType, setNewTaskType] = useState<Category | "">("");
+  const [newTaskPriority, setNewTaskPriority] = useState<Priority | "">("");
+  const [activeFilter, setActiveFilter] = useState<(typeof filters)[number]>("All");
+  const [doneFilter, setDoneFilter] = useState<(typeof doneFilters)[number]>("All");
+  const [newTaskSearch, setNewTaskSearch] = useState("");
+  const [doneSearch, setDoneSearch] = useState("");
+  const [taskList, setTaskList] = useState<Task[]>(initialTasks);
+  const [completedList, setCompletedList] = useState<CompletedTask[]>(completedGroups);
+  const [isHydrated, setIsHydrated] = useState(false);
+
+  useEffect(() => {
+    const savedActivity = window.localStorage.getItem(STORAGE_KEY);
+
+    if (savedActivity) {
+      try {
+        const parsedActivity = JSON.parse(savedActivity) as {
+          activeTab?: "new-task" | "done" | "analytics";
+          taskList?: Task[];
+          completedList?: CompletedTask[];
+        };
+
+        if (parsedActivity.activeTab) setActiveTab(parsedActivity.activeTab);
+        if (Array.isArray(parsedActivity.taskList)) setTaskList(parsedActivity.taskList);
+        if (Array.isArray(parsedActivity.completedList)) setCompletedList(parsedActivity.completedList);
+      } catch (error) {
+        console.error("Unable to restore saved FocusPulse activity.", error);
+      }
+    }
+
+    setIsHydrated(true);
+  }, []);
+
+  useEffect(() => {
+    if (!isHydrated) return;
+
+    try {
+      window.localStorage.setItem(
+        STORAGE_KEY,
+        JSON.stringify({
+          activeTab,
+          taskList,
+          completedList,
+        }),
+      );
+    } catch (error) {
+      console.error("Unable to save FocusPulse activity.", error);
+    }
+  }, [activeTab, completedList, isHydrated, taskList]);
+
+  const filteredTasks = useMemo(() => {
+    return taskList.filter((task) => {
+      const matchesFilter =
+        activeFilter === "All" ||
+        (activeFilter === "Urgent" && task.urgent) ||
+        task.category === activeFilter;
+      const matchesSearch = task.title.toLowerCase().includes(newTaskSearch.toLowerCase());
+      return matchesFilter && matchesSearch;
+    });
+  }, [activeFilter, newTaskSearch, taskList]);
+
+  const groupedCompleted = useMemo(() => {
+    const groups: Array<{ label: string; items: CompletedTask[] }> = [
+      { label: "Today", items: [] },
+      { label: "Yesterday", items: [] },
+      { label: "Earlier this week", items: [] },
+    ];
+
+    const lowerQuery = doneSearch.trim().toLowerCase();
+
+    completedList.forEach((item) => {
+      const matchesFilter =
+        doneFilter === "All" ||
+        (doneFilter === "Urgent" && (item.priority === "High" || item.priority === "P2")) ||
+        item.category === doneFilter;
+      const matchesSearch = !lowerQuery || item.title.toLowerCase().includes(lowerQuery);
+
+      if (matchesFilter && matchesSearch) {
+        const group = groups.find((entry) => entry.label === item.group);
+        if (group) {
+          group.items.push(item);
+        }
+      }
+    });
+
+    return groups.filter((group) => group.items.length > 0);
+  }, [completedList, doneFilter, doneSearch]);
+
+  const handleComplete = (id: number) => {
+    const task = taskList.find((item) => item.id === id);
+    if (!task) return;
+
+    setTaskList((previous) => previous.filter((item) => item.id !== id));
+    setCompletedList((previous) => [
+      {
+        id: Date.now(),
+        title: task.title,
+        category: task.category ?? "Work",
+        priority: task.priority ?? "Low",
+        added: "Added just now",
+        completedAt: "Today, just now",
+        elapsed: "Completed just now",
+        group: "Today",
+      },
+      ...previous,
+    ]);
+  };
+
+  const handleRestore = (id: number) => {
+    const task = completedList.find((item) => item.id === id);
+    if (!task) return;
+
+    setCompletedList((previous) => previous.filter((item) => item.id !== id));
+    setTaskList((previous) => [
+      {
+        id: Date.now(),
+        title: task.title,
+        category: task.category,
+        priority: task.priority,
+        date: "Today",
+        deadlineTime: undefined,
+        urgent: task.priority === "P2" || task.priority === "High",
+      },
+      ...previous,
+    ]);
+  };
+
+  const handleDelete = (id: number) => {
+    setCompletedList((previous) => previous.filter((item) => item.id !== id));
+  };
+
+  const resetTaskForm = () => {
+    setQuickInput("");
+    setNewTaskDeadline("");
+    setNewTaskDeadlineTime("");
+    setNewTaskType("");
+    setNewTaskPriority("");
+    setEditingTaskId(null);
+    setIsAddFormOpen(false);
+  };
+
+  const handleEditTask = (task: Task) => {
+    setEditingTaskId(task.id);
+    setQuickInput(task.title);
+    setNewTaskDeadline(task.date);
+    setNewTaskDeadlineTime(task.deadlineTime ?? "");
+    setNewTaskType(task.category ?? "");
+    setNewTaskPriority(task.priority ?? "");
+    setOpenTaskMenuId(null);
+    setIsAddFormOpen(true);
+  };
+
+  const handleAddTask = () => {
+    if (!quickInput.trim()) return;
+
+    const newTask: Task = {
+      id: editingTaskId ?? Date.now(),
+      title: quickInput.trim(),
+      category: newTaskType || undefined,
+      priority: newTaskPriority || undefined,
+      date: newTaskDeadline || "",
+      deadlineTime: newTaskDeadlineTime || undefined,
+      urgent: newTaskPriority === "High",
+    };
+
+    setTaskList((previous) =>
+      editingTaskId === null
+        ? [newTask, ...previous]
+        : previous.map((task) => (task.id === editingTaskId ? newTask : task)),
+    );
+    resetTaskForm();
+  };
+
+  const remaining = taskList.length;
+  const analytics = useMemo(() => {
+    const totalTrackedTasks = taskList.length + completedList.length;
+    const categoryCounts = completedList.reduce<Record<string, number>>((counts, task) => {
+      counts[task.category] = (counts[task.category] ?? 0) + 1;
+      return counts;
+    }, {});
+
+    return {
+      totalTrackedTasks,
+      completionRate:
+        totalTrackedTasks === 0
+          ? 0
+          : Math.round((completedList.length / totalTrackedTasks) * 100),
+      completedToday: completedList.filter((task) => task.group === "Today").length,
+      categoryCounts,
+      maxCategoryCount: Math.max(1, ...Object.values(categoryCounts)),
+    };
+  }, [completedList, taskList]);
+
+  return (
+    <div className="min-h-screen bg-[#f7f9fb] text-[#191c1e]">
+      <header className="fixed inset-x-0 top-0 z-50 border-b border-black/5 bg-[#f7f9fb]/80 backdrop-blur-xl">
+        <div className="mx-auto flex h-16 max-w-[480px] items-center justify-between px-5">
+          <div className="flex items-center gap-3">
+            <img
+              alt="FocusPulse App Logo"
+              className="h-8 w-auto object-contain"
+              src="https://lh3.googleusercontent.com/aida/AEtjO1UJ7K-m5n_XXSZJr77T1__YpBwB_Ai7qd581-CCNp1QXHpQ65kndRIT5W5qcFerT_QdyOKbCPFSUJuOoB-Pfc9FsBltp5mqr2oBws1llTeBipxb9eIuonfc2CMTa7RGoVtp0yqvbz_b7e4dxr_KcPSkxIEDUJyovaSjKKQfokpXUp8GItktsTT_64kY7XiN8H0bfGVbkR2mdd50dB2JoOGTDFDLZ3wRGBP_KkcSN49BVEplvqplyVfEvjY"
+            />
+            <h1 className="text-[18px] font-semibold tracking-[-0.01em] text-[#191c1e]">
+              {activeTab === "new-task" ? "New Task" : activeTab === "done" ? "Done" : "Analytics"}
+            </h1>
+          </div>
+          <img
+            alt="Profile"
+            className="h-8 w-8 rounded-full object-cover"
+            src="https://lh3.googleusercontent.com/aida-public/AB6AXuCDUu135-gaUPcnCYtr-F2Tj_TJJvU3YNjIvX2UspT-4gYftZDi2psvIgHsvOYQDTjn2G-w_H3H8cMJCGFYFOdJPs-j_eIQPpyPx_JUMXvww6MguvnMhTfDi0mM-Tgh1wZJ1aR34tWbavn9P-uyV29VEa_j464Qy0-MxI2sHrBX7iypYwObt3v1XsWl96Oa0oovcUkIzRHCAGZ0kQwbizNUVmJwf6-AM6n-PBX8EVX0pws3xJoc82qk"
+          />
+        </div>
+      </header>
+
+      <main className="mx-auto flex min-h-screen w-full max-w-[480px] flex-col bg-[#f7f9fb] px-5 pb-32 pt-20">
+        {activeTab !== "done" ? (
+          <div className="flex flex-col gap-5">
+            <div className={activeTab === "analytics" ? "hidden" : "flex items-center justify-between rounded-xl bg-[#f2f4f6] px-4 py-3 shadow-sm"}>
+              <div className="flex min-w-0 items-center gap-3">
+                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#6cf8bb] text-[#00714d]">
+                  <Bolt className="h-[18px] w-[18px]" />
+                </div>
+                <div className="min-w-0">
+                  <div id="task-counter" className="truncate text-[18px] font-semibold tracking-[-0.01em] text-[#191c1e]">
+                    {remaining} {remaining === 1 ? "task" : "tasks"} remaining today
+                  </div>
+                  <div className="text-[11px] font-medium tracking-[0.02em] text-[#46464d]">
+                    82% on track · High focus flow
+                  </div>
+                </div>
+              </div>
+              <div className="relative flex h-9 w-9 shrink-0 items-center justify-center">
+                <svg className="h-9 w-9 -rotate-90" viewBox="0 0 36 36">
+                  <circle cx="18" cy="18" r="14" stroke="currentColor" strokeWidth="3" fill="none" className="text-[#e0e3e5]" />
+                  <circle
+                    cx="18"
+                    cy="18"
+                    r="14"
+                    stroke="currentColor"
+                    strokeWidth="3"
+                    fill="none"
+                    strokeDasharray="88"
+                    strokeDashoffset="16"
+                    strokeLinecap="round"
+                    className="text-[#006c49]"
+                  />
+                </svg>
+                <span className="absolute text-[10px] font-semibold text-[#191c1e]">82%</span>
+              </div>
+            </div>
+
+            <div className={activeTab === "analytics" ? "hidden" : "rounded-xl bg-white p-4 shadow-sm"}>
+              {!isAddFormOpen ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    resetTaskForm();
+                    setIsAddFormOpen(true);
+                  }}
+                  className="flex w-full items-center justify-center gap-2 rounded-lg bg-[#080c21] px-4 py-3 text-[14px] font-semibold text-white transition-colors hover:bg-[#1e2238]"
+                >
+                  <CirclePlus className="h-[20px] w-[20px]" />
+                  Add new task
+                </button>
+              ) : (
+                <form
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    handleAddTask();
+                  }}
+                  className="flex flex-col gap-3"
+                >
+                  <div className="flex items-center justify-between">
+                    <h2 className="text-[16px] font-semibold text-[#191c1e]">
+                      {editingTaskId === null ? "Add new task" : "Edit task"}
+                    </h2>
+                    {editingTaskId !== null && (
+                      <span className="text-[11px] text-[#77767e]">Update task details</span>
+                    )}
+                  </div>
+                  <div>
+                    <label htmlFor="new-task-name" className="mb-1 block text-[11px] font-semibold text-[#46464d]">
+                      Task name
+                    </label>
+                    <input
+                      id="new-task-name"
+                      autoFocus
+                      required
+                      className="w-full rounded-lg bg-[#f2f4f6] px-3 py-2.5 text-[14px] text-[#191c1e] placeholder:text-[#77767e] focus:outline-none focus:ring-2 focus:ring-[#6cf8bb]"
+                      placeholder="What needs to get done?"
+                      type="text"
+                      value={quickInput}
+                      onChange={(event) => setQuickInput(event.target.value)}
+                    />
+                  </div>
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <div>
+                      <label htmlFor="new-task-deadline" className="mb-1 block text-[11px] font-semibold text-[#46464d]">
+                        Deadline <span className="font-normal text-[#77767e]">(optional)</span>
+                      </label>
+                      <input
+                        id="new-task-deadline"
+                        className="w-full rounded-lg bg-[#f2f4f6] px-3 py-2.5 text-[12px] text-[#191c1e] focus:outline-none focus:ring-2 focus:ring-[#6cf8bb]"
+                        type="date"
+                        value={newTaskDeadline}
+                        onChange={(event) => setNewTaskDeadline(event.target.value)}
+                      />
+                    </div>
+                    <div>
+                      <label htmlFor="new-task-deadline-time" className="mb-1 block text-[11px] font-semibold text-[#46464d]">
+                        Time <span className="font-normal text-[#77767e]">(optional)</span>
+                      </label>
+                      <input
+                        id="new-task-deadline-time"
+                        className="w-full rounded-lg bg-[#f2f4f6] px-3 py-2.5 text-[12px] text-[#191c1e] focus:outline-none focus:ring-2 focus:ring-[#6cf8bb]"
+                        type="time"
+                        value={newTaskDeadlineTime}
+                        onChange={(event) => setNewTaskDeadlineTime(event.target.value)}
+                      />
+                    </div>
+                    <div>
+                      <label htmlFor="new-task-type" className="mb-1 block text-[11px] font-semibold text-[#46464d]">
+                        Type <span className="font-normal text-[#77767e]">(optional)</span>
+                      </label>
+                      <select
+                        id="new-task-type"
+                        className="w-full rounded-lg bg-[#f2f4f6] px-3 py-2.5 text-[12px] text-[#191c1e] focus:outline-none focus:ring-2 focus:ring-[#6cf8bb]"
+                        value={newTaskType}
+                        onChange={(event) => setNewTaskType(event.target.value as Category | "")}
+                      >
+                        <option value="">Choose type</option>
+                        <option value="Work">Work</option>
+                        <option value="Personal">Personal</option>
+                        <option value="People">People</option>
+                        <option value="Strategy">Strategy</option>
+                        <option value="Audit">Audit</option>
+                        <option value="Maintenance">Maintenance</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label htmlFor="new-task-priority" className="mb-1 block text-[11px] font-semibold text-[#46464d]">
+                        Priority <span className="font-normal text-[#77767e]">(optional)</span>
+                      </label>
+                      <select
+                        id="new-task-priority"
+                        className="w-full rounded-lg bg-[#f2f4f6] px-3 py-2.5 text-[12px] text-[#191c1e] focus:outline-none focus:ring-2 focus:ring-[#6cf8bb]"
+                        value={newTaskPriority}
+                        onChange={(event) => setNewTaskPriority(event.target.value as Priority | "")}
+                      >
+                        <option value="">Choose priority</option>
+                        <option value="High">High</option>
+                        <option value="Low">Low</option>
+                        <option value="P2">P2</option>
+                        <option value="P3">P3</option>
+                      </select>
+                    </div>
+                  </div>
+                  <div className="flex justify-end gap-2">
+                    <button
+                      type="button"
+                      onClick={resetTaskForm}
+                      className="rounded-lg px-3 py-2 text-[12px] font-medium text-[#46464d] hover:bg-[#f2f4f6]"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="submit"
+                      className="rounded-lg bg-[#006c49] px-4 py-2 text-[12px] font-semibold text-white hover:bg-[#005236]"
+                    >
+                      {editingTaskId === null ? "Save task" : "Save changes"}
+                    </button>
+                  </div>
+                </form>
+              )}
+              <div className="mt-3 flex items-center gap-2 rounded-lg bg-[#f2f4f6] px-3 py-2">
+                <Search className="h-[18px] w-[18px] text-[#77767e]" />
+                <input
+                  className="w-full bg-transparent text-[14px] text-[#191c1e] placeholder:text-[#77767e] focus:outline-none"
+                  placeholder="Search tasks, priorities, tags..."
+                  type="text"
+                  value={newTaskSearch}
+                  onChange={(event) => setNewTaskSearch(event.target.value)}
+                />
+              </div>
+              <div className="mt-3 flex flex-wrap gap-2">
+                {filters.map((filter) => (
+                  <button
+                    key={filter}
+                    type="button"
+                    onClick={() => setActiveFilter(filter)}
+                    className={[
+                      "rounded-full px-3 py-1.5 text-[11px] font-medium transition-all",
+                      activeFilter === filter
+                        ? "bg-[#080c21] text-white shadow-sm"
+                        : "bg-[#f2f4f6] text-[#46464d] hover:bg-[#eceef0]",
+                    ].join(" ")}
+                  >
+                    {filter}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {filteredTasks.length === 0 && activeTab === "new-task" ? (
+              <div className="flex flex-col items-center justify-center rounded-xl bg-white p-8 text-center shadow-sm">
+                <div className="mb-3 flex h-14 w-14 items-center justify-center rounded-full bg-[#6cf8bb] text-[#006c49]">
+                  <CheckCircle2 className="h-[32px] w-[32px]" />
+                </div>
+                <h3 className="text-[18px] font-semibold text-[#191c1e]">You are all caught up!</h3>
+                <p className="mt-1 max-w-[260px] text-[14px] text-[#46464d]">
+                  All focus tasks have been achieved. Enjoy your momentum or plan ahead.
+                </p>
+              </div>
+            ) : activeTab !== "analytics" ? (
+              <div className="flex flex-col gap-3">
+                {filteredTasks.map((task) => (
+                  <div
+                    key={task.id}
+                    className="relative overflow-hidden rounded-xl bg-white p-4 shadow-sm transition-all duration-300 hover:shadow-md"
+                  >
+                    <div className="absolute inset-y-0 left-0 w-1 bg-[#006c49]" />
+                    <div className="flex items-start gap-3">
+                      <button
+                        type="button"
+                        aria-label="Mark task complete"
+                        onClick={() => handleComplete(task.id)}
+                        className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#f2f4f6] text-transparent transition-colors hover:bg-[#6cf8bb] hover:text-[#00714d]"
+                      >
+                        <Check className="h-[16px] w-[16px] font-bold" />
+                      </button>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-start justify-between gap-2">
+                          <h2 className="text-[18px] font-semibold leading-tight tracking-[-0.01em] text-[#191c1e]">
+                            {task.title}
+                          </h2>
+                          <div className="relative shrink-0">
+                            <button
+                              type="button"
+                              aria-label={`Actions for ${task.title}`}
+                              onClick={() => setOpenTaskMenuId((current) => (current === task.id ? null : task.id))}
+                              className="shrink-0 rounded p-1 text-[#77767e] hover:bg-[#f2f4f6] hover:text-[#191c1e]"
+                            >
+                              <MoreVertical className="h-[18px] w-[18px]" />
+                            </button>
+                            {openTaskMenuId === task.id && (
+                              <div className="absolute right-0 top-9 z-20 flex w-32 flex-col overflow-hidden rounded-lg border border-[#e6e8ea] bg-white py-1 shadow-lg">
+                                <button
+                                  type="button"
+                                  onClick={() => handleEditTask(task)}
+                                  className="px-3 py-2 text-left text-[12px] font-medium text-[#191c1e] hover:bg-[#f2f4f6]"
+                                >
+                                  Edit task
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setTaskList((previous) => previous.filter((item) => item.id !== task.id));
+                                    setOpenTaskMenuId(null);
+                                  }}
+                                  className="flex items-center gap-2 px-3 py-2 text-left text-[12px] font-medium text-[#ba1a1a] hover:bg-[#ffdad6]/40"
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                  Delete task
+                                </button>
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                        <div className="mt-1 flex items-center gap-1 text-[#46464d]">
+                          <History className="h-[14px] w-[14px] text-[#595d76]" />
+                          <span className="text-[12px]">Added recently</span>
+                        </div>
+                      </div>
+                    </div>
+                    <div className="mt-3 flex flex-wrap items-center justify-between gap-2 pl-9">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="inline-flex items-center gap-1 rounded-full bg-[#eceef0] px-2 py-1 text-[10px] font-semibold text-[#46464d]">
+                          <span className="h-1.5 w-1.5 rounded-full bg-[#006c49]" />
+                          {task.priority ? `${task.priority} Priority` : "No priority"}
+                        </span>
+                        {task.category && (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-[#f2f4f6] px-2 py-1 text-[10px] font-medium text-[#46464d]">
+                            {task.category === "Work" ? (
+                              <BriefcaseBusiness className="h-[13px] w-[13px] text-[#006c49]" />
+                            ) : task.category === "Personal" ? (
+                              <Heart className="h-[13px] w-[13px] text-[#595d76]" />
+                            ) : (
+                              <Users className="h-[13px] w-[13px] text-[#595d76]" />
+                            )}
+                            {task.category}
+                          </span>
+                        )}
+                      </div>
+                      <div className="ml-auto flex items-center gap-3 text-[11px] font-semibold text-[#ba1a1a]">
+                        <span className="flex items-center gap-1">
+                          <CalendarDays className="h-[14px] w-[14px]" />
+                          {formatDeadline(task.date)}
+                        </span>
+                        {task.deadlineTime && (
+                          <span className="flex items-center gap-1">
+                            <Clock3 className="h-[14px] w-[14px]" />
+                            {formatDeadlineTime(task.deadlineTime)}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="flex w-full flex-col gap-5">
+                <div className="relative overflow-hidden rounded-xl bg-[#1e2238] p-5 text-white shadow-md">
+                  <div className="absolute -bottom-8 -right-8 h-36 w-36 rounded-full bg-[#6ffbbe] opacity-10 blur-2xl" />
+                  <div className="relative z-10">
+                    <div className="flex items-center justify-between">
+                      <span className="inline-flex items-center gap-1 rounded-full bg-[#6cf8bb] px-2.5 py-1 text-[10px] font-semibold text-[#00714d]">
+                        <BarChart3 className="h-[14px] w-[14px]" />
+                        Weekly overview
+                      </span>
+                      <span className="text-[11px] text-[#c2c5e2]">Live data</span>
+                    </div>
+                    <h2 className="mt-4 text-[28px] font-semibold tracking-[-0.03em]">Your momentum</h2>
+                    <p className="mt-1 max-w-[300px] text-[13px] text-[#dee1ff]">
+                      A clear view of your progress across active and completed tasks.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  {[
+                    { label: "Completion rate", value: `${analytics.completionRate}%`, icon: CheckCircle2 },
+                    { label: "Completed today", value: analytics.completedToday, icon: TrendingUp },
+                    { label: "Active tasks", value: remaining, icon: Target },
+                    { label: "Tracked tasks", value: analytics.totalTrackedTasks, icon: Sparkles },
+                  ].map(({ label, value, icon: Icon }) => (
+                    <div key={label} className="rounded-xl bg-white p-4 shadow-sm">
+                      <Icon className="h-5 w-5 text-[#006c49]" />
+                      <div className="mt-3 text-[24px] font-semibold tracking-[-0.03em] text-[#191c1e]">{value}</div>
+                      <div className="mt-1 text-[11px] font-medium text-[#77767e]">{label}</div>
+                    </div>
+                  ))}
+                </div>
+
+                <section className="rounded-xl bg-white p-4 shadow-sm">
+                  <div className="flex items-center justify-between">
+                    <h2 className="text-[16px] font-semibold text-[#191c1e]">Completed by category</h2>
+                    <span className="text-[11px] text-[#77767e]">{completedList.length} total</span>
+                  </div>
+                  <div className="mt-4 flex flex-col gap-3">
+                    {Object.entries(analytics.categoryCounts).length === 0 ? (
+                      <p className="text-[13px] text-[#77767e]">Complete a task to start building your analytics.</p>
+                    ) : (
+                      Object.entries(analytics.categoryCounts).map(([category, count]) => (
+                        <div key={category}>
+                          <div className="mb-1 flex items-center justify-between text-[11px] font-medium text-[#46464d]">
+                            <span>{category}</span>
+                            <span>{count}</span>
+                          </div>
+                          <div className="h-2 overflow-hidden rounded-full bg-[#f2f4f6]">
+                            <div
+                              className="h-full rounded-full bg-[#006c49] transition-all"
+                              style={{ width: `${(count / analytics.maxCategoryCount) * 100}%` }}
+                            />
+                          </div>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                </section>
+
+                <section className="rounded-xl bg-gradient-to-r from-[#6cf8bb]/20 via-white to-white p-4 shadow-sm">
+                  <div className="flex items-start gap-3">
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#6ffbbe] text-[#002113]">
+                      <TrendingUp className="h-5 w-5" />
+                    </div>
+                    <div>
+                      <h2 className="text-[14px] font-semibold text-[#191c1e]">Keep the flow going</h2>
+                      <p className="mt-1 text-[12px] leading-relaxed text-[#77767e]">
+                        {remaining > 0
+                          ? `You have ${remaining} active ${remaining === 1 ? "task" : "tasks"} waiting for your focus.`
+                          : "All active tasks are complete. Enjoy the momentum!"}
+                      </p>
+                    </div>
+                  </div>
+                </section>
+              </div>
+            )}
+          </div>
+        ) : (
+          <div className="flex w-full flex-col gap-5">
+            <div className="relative overflow-hidden rounded-xl bg-[#1e2238] p-5 text-white shadow-md">
+              <div className="absolute -bottom-5 -right-5 h-28 w-28 rounded-full bg-[#6ffbbe] opacity-10 blur-2xl" />
+              <div className="absolute right-4 top-2 text-[#c0c1ff]/20">
+                <Sparkles className="h-[76px] w-[76px]" />
+              </div>
+              <div className="relative z-10 flex flex-col gap-3">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1 rounded-full bg-[#6cf8bb] px-2.5 py-1 text-[10px] font-semibold text-[#00714d]">
+                    <Bolt className="h-[14px] w-[14px]" />
+                    Weekly High
+                  </span>
+                  <span className="text-[12px] font-medium text-[#dee1ff]">7 completed</span>
+                </div>
+                <div>
+                  <div className="text-[28px] font-semibold tracking-[-0.03em]">Momentum is strong</div>
+                  <p className="mt-1 text-[13px] text-[#dee1ff]">
+                    You closed 3 high-value tasks this week with a 24% faster turnaround.
+                  </p>
+                </div>
+                <div className="flex items-end gap-2">
+                  <div className="text-[30px] font-semibold tracking-[-0.03em]">92%</div>
+                  <div className="pb-1 text-[11px] text-[#c2c5e2]">completion rate</div>
+                </div>
+              </div>
+            </div>
+
+            <div className="rounded-xl bg-white p-3 shadow-sm">
+              <div className="flex items-center gap-2 rounded-lg bg-[#f2f4f6] px-3 py-2">
+                <Search className="h-[18px] w-[18px] text-[#77767e]" />
+                <input
+                  value={doneSearch}
+                  onChange={(event) => setDoneSearch(event.target.value)}
+                  className="w-full bg-transparent text-[14px] text-[#191c1e] placeholder:text-[#77767e] focus:outline-none"
+                  placeholder="Search completed tasks..."
+                />
+                {doneSearch && (
+                  <button type="button" onClick={() => setDoneSearch("")} className="text-[18px] text-[#77767e]">
+                    close
+                  </button>
+                )}
+              </div>
+              <div className="mt-3 flex flex-wrap gap-2">
+                {doneFilters.map((filter) => (
+                  <button
+                    key={filter}
+                    type="button"
+                    onClick={() => setDoneFilter(filter)}
+                    className={[
+                      "rounded-full px-3 py-1.5 text-[11px] font-medium transition-all",
+                      doneFilter === filter
+                        ? "bg-[#080c21] text-white shadow-sm"
+                        : "bg-[#f2f4f6] text-[#46464d] hover:bg-[#eceef0]",
+                    ].join(" ")}
+                  >
+                    {filter}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {groupedCompleted.length === 0 ? (
+              <div className="flex flex-col items-center justify-center rounded-xl bg-white p-8 text-center shadow-sm">
+                <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[#f2f4f6] text-[#46464d]">
+                  <FolderSearch className="h-[24px] w-[24px]" />
+                </div>
+                <h4 className="mt-3 text-[18px] font-semibold text-[#191c1e]">No matching completed tasks</h4>
+                <p className="mt-1 text-[12px] text-[#77767e]">Try searching with a different term or adjust the filter.</p>
+              </div>
+            ) : (
+              <div className="flex flex-col gap-5">
+                {groupedCompleted.map((group) => (
+                  <section key={group.label} className="flex flex-col gap-3">
+                    <div className="flex items-center justify-between px-1">
+                      <h3 className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#46464d]">
+                        {group.label}
+                      </h3>
+                      <span className="text-[10px] font-medium text-[#006c49]">{group.items.length} task{group.items.length > 1 ? "s" : ""}</span>
+                    </div>
+                    <div className="flex flex-col gap-3">
+                      {group.items.map((item) => (
+                        <article key={item.id} className="rounded-xl bg-white p-3 shadow-sm transition-all">
+                          <div className="flex items-start gap-3">
+                            <button
+                              type="button"
+                              onClick={() => handleRestore(item.id)}
+                              className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#006c49] text-white shadow-sm transition-transform active:scale-90"
+                              title="Click to reopen task"
+                            >
+                              <Check className="h-[16px] w-[16px] font-bold" />
+                            </button>
+                            <div className="min-w-0 flex-1">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <span className="rounded bg-[#e1e0ff] px-1.5 py-0.5 text-[10px] font-semibold text-[#07006c]">
+                                  {item.priority}
+                                </span>
+                                <span className="rounded-full bg-[#eceef0] px-2 py-0.5 text-[10px] font-medium text-[#46464d]">
+                                  {item.category}
+                                </span>
+                              </div>
+                              <p className="mt-1 break-words text-[14px] text-[#77767e] line-through">{item.title}</p>
+                            </div>
+                            <div className="flex items-center gap-1">
+                              <button
+                                type="button"
+                                onClick={() => handleRestore(item.id)}
+                                className="rounded-lg p-1.5 text-[#46464d] hover:bg-[#f2f4f6] hover:text-[#191c1e]"
+                                title="Restore task"
+                              >
+                                <Undo2 className="h-[18px] w-[18px]" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleDelete(item.id)}
+                                className="rounded-lg p-1.5 text-[#46464d] hover:bg-[#ffdad6] hover:text-[#ba1a1a]"
+                                title="Delete permanently"
+                              >
+                                <Trash2 className="h-[18px] w-[18px]" />
+                              </button>
+                            </div>
+                          </div>
+                          <div className="mt-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t border-[#e6e8ea] pt-2 text-[11px] text-[#77767e]">
+                            <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+                              <span className="flex items-center gap-1">
+                                <CalendarDays className="h-[13px] w-[13px]" />
+                                {item.added}
+                              </span>
+                              <span className="flex items-center gap-1 text-[#006c49]">
+                                <CheckCheck className="h-[13px] w-[13px]" />
+                                {item.completedAt}
+                              </span>
+                            </div>
+                            <span className="flex items-center gap-1 text-[10px] font-medium text-[#006c49]">
+                              <TimerReset className="h-[12px] w-[12px]" />
+                              {item.elapsed}
+                            </span>
+                          </div>
+                        </article>
+                      ))}
+                    </div>
+                  </section>
+                ))}
+              </div>
+            )}
+
+            <div className="rounded-xl bg-gradient-to-r from-[#6cf8bb]/20 via-white to-white p-4 shadow-sm">
+              <div className="flex items-center gap-3">
+                <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[#6ffbbe] text-[#002113] shadow-sm">
+                  <TrendingUp className="h-[24px] w-[24px]" />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="text-[10px] font-bold uppercase tracking-[0.08em] text-[#006c49]">Efficiency Surge</div>
+                  <p className="mt-1 text-[14px] font-semibold leading-tight text-[#191c1e]">
+                    You&apos;re 23% more productive than last month!
+                  </p>
+                  <p className="mt-1 text-[12px] text-[#77767e]">Average turnaround time improved by 14 hours.</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+      </main>
+
+      <nav className="fixed inset-x-0 bottom-0 z-50 pointer-events-none pb-safe">
+        <div className="mx-auto max-w-[480px] px-5 pb-4 pt-2">
+          <div className="pointer-events-auto flex h-16 items-center justify-around rounded-full bg-white/90 px-4 shadow-[0_12px_32px_-6px_rgba(30,34,56,0.12),0_4px_12px_-2px_rgba(30,34,56,0.04)] backdrop-blur-xl">
+            <button
+              type="button"
+              onClick={() => setActiveTab("new-task")}
+              className={[
+                "flex min-h-[44px] min-w-[44px] flex-col items-center justify-center py-1 transition-colors",
+                activeTab === "new-task" ? "text-[#080c21]" : "text-[#46464d]",
+              ].join(" ")}
+            >
+              <CheckCircle2 className="h-[22px] w-[22px]" />
+              <span className="mt-1 text-[11px] font-medium">New Task</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab("done")}
+              className={[
+                "flex min-h-[44px] min-w-[44px] flex-col items-center justify-center py-1 transition-colors",
+                activeTab === "done" ? "text-[#080c21]" : "text-[#46464d]",
+              ].join(" ")}
+            >
+              <Target className="h-[22px] w-[22px]" />
+              <span className="mt-1 text-[11px] font-medium">Done</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab("analytics")}
+              className={[
+                "flex min-h-[44px] min-w-[44px] flex-col items-center justify-center py-1 transition-colors",
+                activeTab === "analytics" ? "text-[#080c21]" : "text-[#46464d]",
+              ].join(" ")}
+            >
+              <BarChart3 className="h-[22px] w-[22px]" />
+              <span className="mt-1 text-[11px] font-medium">Analytics</span>
+            </button>
+          </div>
+        </div>
+      </nav>
+    </div>
+  );
+}
