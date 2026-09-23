@@ -187,6 +187,21 @@ input {
   color: #cbd3ed;
 }
 
+.app-dark .analytics-month-selector {
+  background-color: #1e2238;
+}
+
+.app-dark .analytics-month-selector > div {
+  background-color: #282e47;
+  color: #f4f7ff;
+}
+
+.app-dark .analytics-month-nav:hover,
+.app-dark .analytics-month-nav:hover svg {
+  background-color: #6cf8bb;
+  color: rgb(30, 34, 56);
+}
+
 .app-dark .analytics-calendar-day {
   color: rgb(30, 34, 56);
 }
@@ -288,6 +303,28 @@ input {
 
 .app-dark .modal-backdrop {
   background-color: rgb(8 12 33 / 65%);
+}
+
+.app-dark .monthly-export-card {
+  background: linear-gradient(110deg, #26304a 0%, #1e2238 52%, #182039 100%);
+}
+
+.app-dark .monthly-export-card h2 {
+  color: #f4f7ff;
+}
+
+.app-dark .monthly-export-card p {
+  color: #cbd3ed;
+}
+
+.app-dark .monthly-export-card > div > div:first-child {
+  background-color: #d8fbe9;
+  color: #006c49;
+}
+
+.app-dark .monthly-export-button:hover {
+  background-color: #6cf8bb;
+  color: rgb(30, 34, 56);
 }
 
 .app-dark .destructive-delete-button {

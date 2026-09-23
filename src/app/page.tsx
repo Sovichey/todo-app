@@ -13,6 +13,7 @@ import {
   CirclePlus,
   ChevronLeft,
   ChevronRight,
+  Download,
   FolderSearch,
   Heart,
   History,
@@ -30,6 +31,7 @@ import {
   X,
 } from "lucide-react";
 import Image from "next/image";
+import { jsPDF } from "jspdf";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 type Priority = "High" | "Low";
@@ -361,6 +363,9 @@ export default function Page() {
   const [analyticsYear, setAnalyticsYear] = useState(new Date().getFullYear());
   const [analyticsHalf, setAnalyticsHalf] = useState<"first" | "second">(
     new Date().getMonth() < 6 ? "first" : "second",
+  );
+  const [analyticsMonth, setAnalyticsMonth] = useState(
+    () => new Date(new Date().getFullYear(), new Date().getMonth(), 1),
   );
 
   useEffect(() => {
@@ -754,8 +759,12 @@ export default function Page() {
     });
   }, [currentTime, taskList]);
   const analytics = useMemo(() => {
-    const totalTrackedTasks = taskList.length + completedList.length;
-    const categoryCounts = completedList.reduce<Record<string, number>>((counts, task) => {
+    const selectedMonthKey = `${analyticsMonth.getFullYear()}-${String(analyticsMonth.getMonth() + 1).padStart(2, "0")}`;
+    const completedInMonth = completedList.filter((task) => task.completedMonth === selectedMonthKey);
+    const activeInMonth = taskList.filter((task) => task.createdMonth === selectedMonthKey);
+    const totalTrackedTasks = activeInMonth.length
+      + completedList.filter((task) => task.createdMonth === selectedMonthKey).length;
+    const categoryCounts = completedInMonth.reduce<Record<string, number>>((counts, task) => {
       counts[task.category] = (counts[task.category] ?? 0) + 1;
       return counts;
     }, {});
@@ -777,13 +786,93 @@ export default function Page() {
       completionRate:
         totalTrackedTasks === 0
           ? 0
-          : Math.round((completedList.length / totalTrackedTasks) * 100),
+          : Math.round((completedInMonth.length / totalTrackedTasks) * 100),
+      completedThisMonth: completedInMonth.length,
+      activeThisMonth: activeInMonth.length,
       completedToday: completedList.filter((task) => task.group === "Today").length,
       categoryCounts,
       maxCategoryCount: Math.max(1, ...Object.values(categoryCounts)),
       monthlyCompletionCounts,
     };
-  }, [analyticsHalf, analyticsYear, completedList, taskList]);
+  }, [analyticsHalf, analyticsMonth, analyticsYear, completedList, taskList]);
+
+  const exportMonthlyReport = () => {
+    const monthLabel = analyticsMonth.toLocaleDateString("en-US", { month: "long", year: "numeric" });
+    const monthKey = `${analyticsMonth.getFullYear()}-${String(analyticsMonth.getMonth() + 1).padStart(2, "0")}`;
+    const completedTasks = completedList.filter((task) => task.completedMonth === monthKey);
+    const document = new jsPDF();
+    const pageWidth = document.internal.pageSize.getWidth();
+
+    document.setFillColor(30, 34, 56);
+    document.rect(0, 0, pageWidth, 42, "F");
+    document.setTextColor(108, 248, 187);
+    document.setFontSize(10);
+    document.text("TVERTASK", 18, 15);
+    document.setTextColor(255, 255, 255);
+    document.setFontSize(22);
+    document.text("Monthly cadence cleared", 18, 29);
+    document.setTextColor(90, 99, 125);
+    document.setFontSize(10);
+    document.text(monthLabel, 18, 51);
+
+    const metricCards = [
+      ["Completion rate", `${analytics.completionRate}%`],
+      ["Completed", String(analytics.completedThisMonth)],
+      ["Active tasks", String(analytics.activeThisMonth)],
+      ["Tracked tasks", String(analytics.totalTrackedTasks)],
+    ];
+    metricCards.forEach(([label, value], index) => {
+      const x = 18 + (index % 2) * 88;
+      const y = 62 + Math.floor(index / 2) * 27;
+      document.setFillColor(244, 246, 249);
+      document.roundedRect(x, y, 80, 21, 3, 3, "F");
+      document.setTextColor(30, 34, 56);
+      document.setFontSize(15);
+      document.text(value, x + 6, y + 10);
+      document.setTextColor(90, 99, 125);
+      document.setFontSize(8);
+      document.text(label, x + 6, y + 17);
+    });
+
+    let y = 124;
+    document.setTextColor(30, 34, 56);
+    document.setFontSize(14);
+    document.text("Completed by category", 18, y);
+    y += 10;
+    Object.entries(analytics.categoryCounts).forEach(([category, count]) => {
+      const percentage = Math.round((count / Math.max(1, analytics.completedThisMonth)) * 100);
+      document.setTextColor(65, 70, 77);
+      document.setFontSize(10);
+      document.text(category, 18, y);
+      document.text(`${percentage}%`, 178, y, { align: "right" });
+      document.setFillColor(231, 234, 238);
+      document.roundedRect(18, y + 3, 160, 3, 1.5, 1.5, "F");
+      document.setFillColor(0, 108, 73);
+      document.roundedRect(18, y + 3, Math.max(3, 160 * percentage / 100), 3, 1.5, 1.5, "F");
+      y += 13;
+    });
+
+    y += 7;
+    document.setTextColor(30, 34, 56);
+    document.setFontSize(14);
+    document.text("Completed tasks", 18, y);
+    y += 10;
+    completedTasks.forEach((task) => {
+      document.setTextColor(65, 70, 77);
+      document.setFontSize(10);
+      document.text(`• ${task.title}`, 20, y);
+      y += 7;
+      if (y > 275) {
+        document.addPage();
+        y = 20;
+      }
+    });
+
+    document.setTextColor(120, 126, 140);
+    document.setFontSize(8);
+    document.text("Generated by TverTask", 18, 288);
+    document.save(`tvertask-${monthKey}.pdf`);
+  };
   const currentMonthCalendar = useMemo(() => {
     const year = currentTime.getFullYear();
     const month = currentTime.getMonth();
@@ -1528,11 +1617,34 @@ export default function Page() {
                   </div>
                 </div>
 
+                <div className="analytics-month-selector flex items-center justify-between rounded-full bg-white px-3 py-2 shadow-sm">
+                  <button
+                    type="button"
+                    aria-label="View previous month"
+                    onClick={() => setAnalyticsMonth((month) => new Date(month.getFullYear(), month.getMonth() - 1, 1))}
+                    className="analytics-month-nav rounded-full p-1.5 text-[#46464d] hover:bg-[#f2f4f6]"
+                  >
+                    <ChevronLeft className="h-4 w-4" />
+                  </button>
+                  <div className="flex items-center gap-1.5 rounded-full bg-[#f2f4f6] px-3 py-1.5 text-[14px] font-semibold text-[#191c1e]">
+                    <CalendarDays className="h-4 w-4 text-[#006c49]" />
+                    {analyticsMonth.toLocaleDateString("en-US", { month: "long", year: "numeric" })}
+                  </div>
+                  <button
+                    type="button"
+                    aria-label="View next month"
+                    onClick={() => setAnalyticsMonth((month) => new Date(month.getFullYear(), month.getMonth() + 1, 1))}
+                    className="analytics-month-nav rounded-full p-1.5 text-[#46464d] hover:bg-[#f2f4f6]"
+                  >
+                    <ChevronRight className="h-4 w-4" />
+                  </button>
+                </div>
+
                 <div className="grid grid-cols-2 gap-3">
                   {[
                     { label: "Completion rate", value: `${analytics.completionRate}%`, icon: CheckCircle2 },
-                    { label: "Completed today", value: analytics.completedToday, icon: TrendingUp },
-                    { label: "Active tasks", value: remaining, icon: Target },
+                    { label: "Completed this month", value: analytics.completedThisMonth, icon: TrendingUp },
+                    { label: "Active tasks", value: analytics.activeThisMonth, icon: Target },
                     { label: "Tracked tasks", value: analytics.totalTrackedTasks, icon: Sparkles },
                   ].map(({ label, value, icon: Icon }) => (
                     <div key={label} className="rounded-xl bg-white p-4 shadow-sm">
@@ -1560,7 +1672,7 @@ export default function Page() {
                               .reduce<{ stops: string[]; offset: number }>(
                                 (result, [category, count]) => {
                                   const start = result.offset;
-                                  const end = start + (count / completedList.length) * 100;
+                                  const end = start + (count / analytics.completedThisMonth) * 100;
                                   result.stops.push(`${categoryChartColors[category as Category]} ${start}% ${end}%`);
                                   result.offset = end;
                                   return result;
@@ -1578,7 +1690,7 @@ export default function Page() {
                         </div>
                         <div className="min-w-0 flex-1">
                           {Object.entries(analytics.categoryCounts).map(([category, count]) => {
-                            const percentage = Math.round((count / completedList.length) * 100);
+                            const percentage = Math.round((count / analytics.completedThisMonth) * 100);
                             const color = categoryChartColors[category as Category];
 
                             return (
@@ -1756,19 +1868,25 @@ export default function Page() {
                   <ChevronRight className="h-5 w-5 text-[#46464d]" />
                 </button>
 
-                <section className="flow-insight-card rounded-xl bg-gradient-to-r from-[#6cf8bb]/20 via-white to-white p-4 shadow-sm">
-                  <div className="flex items-start gap-3">
-                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#6ffbbe] text-[#002113]">
+                <section className="monthly-export-card rounded-xl bg-gradient-to-r from-[#6cf8bb]/20 via-white to-white p-4 shadow-sm">
+                  <div className="flex items-center gap-3">
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#e8f2f0] text-[#006c49]">
                       <TrendingUp className="h-5 w-5" />
                     </div>
-                    <div>
-                      <h2 className="text-[14px] font-semibold text-[#191c1e]">Keep the flow going</h2>
-                      <p className="mt-1 text-[12px] leading-relaxed text-[#77767e]">
-                        {remaining > 0
-                          ? `You have ${remaining} active ${remaining === 1 ? "task" : "tasks"} waiting for your focus.`
-                          : "All active tasks are complete. Enjoy the momentum!"}
+                    <div className="min-w-0 flex-1">
+                      <h2 className="text-[14px] font-semibold text-[#191c1e]">Monthly cadence cleared</h2>
+                      <p className="mt-1 text-[11px] leading-relaxed text-[#77767e]">
+                        Export clean summary report for {analyticsMonth.toLocaleDateString("en-US", { month: "long", year: "numeric" })}.
                       </p>
                     </div>
+                    <button
+                      type="button"
+                      onClick={exportMonthlyReport}
+                      className="monthly-export-button inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-[#080c21] px-3 py-2 text-[11px] font-semibold text-white transition-colors hover:bg-[#1e2238]"
+                    >
+                      <Download className="h-3.5 w-3.5" />
+                      Export
+                    </button>
                   </div>
                 </section>
               </div>
