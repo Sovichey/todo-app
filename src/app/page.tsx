@@ -2073,9 +2073,12 @@ export default function Page() {
                           <div className="flex items-start gap-3">
                             <button
                               type="button"
+                              role="checkbox"
+                              aria-checked="true"
+                              aria-label={`Reopen ${item.title}`}
                               onClick={() => requestDoneActionConfirmation("restore", item.id)}
                               className="done-checkbox mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#006c49] text-white shadow-sm transition-transform active:scale-90"
-                              title="Click to reopen task"
+                              title="Uncheck to reopen task"
                             >
                               <Check className="h-[16px] w-[16px] font-bold" />
                             </button>
