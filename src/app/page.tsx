@@ -37,6 +37,7 @@ type Task = {
   category?: Category;
   priority?: Priority;
   date: string;
+  createdMonth?: string;
   deadlineTime?: string;
   urgent: boolean;
 };
@@ -47,7 +48,9 @@ type CompletedTask = {
   category: Category;
   priority: Priority;
   added: string;
+  createdMonth?: string;
   completedAt: string;
+  completedMonth?: string;
   elapsed: string;
   group: "Today" | "Yesterday" | "Earlier this week";
 };
@@ -59,6 +62,7 @@ const initialTasks: Task[] = [
     category: "Work",
     priority: "High",
     date: "2026-09-21",
+    createdMonth: "2026-09",
     urgent: true,
   },
   {
@@ -67,6 +71,7 @@ const initialTasks: Task[] = [
     category: "Work",
     priority: "High",
     date: "2026-09-22",
+    createdMonth: "2026-09",
     urgent: true,
   },
   {
@@ -75,6 +80,7 @@ const initialTasks: Task[] = [
     category: "People",
     priority: "Low",
     date: "2026-09-25",
+    createdMonth: "2026-09",
     urgent: false,
   },
   {
@@ -83,6 +89,7 @@ const initialTasks: Task[] = [
     category: "Personal",
     priority: "Low",
     date: "2026-09-28",
+    createdMonth: "2026-09",
     urgent: false,
   },
 ];
@@ -94,7 +101,9 @@ const completedGroups: CompletedTask[] = [
     category: "Strategy",
     priority: "High",
     added: "Added Oct 20",
+    createdMonth: currentMonthKey(),
     completedAt: "Today, 11:15 AM",
+    completedMonth: currentMonthKey(),
     elapsed: "Completed in 2 days",
     group: "Today",
   },
@@ -104,7 +113,9 @@ const completedGroups: CompletedTask[] = [
     category: "Audit",
     priority: "Low",
     added: "Added Oct 19",
+    createdMonth: currentMonthKey(),
     completedAt: "Yesterday, 4:45 PM",
+    completedMonth: currentMonthKey(),
     elapsed: "Completed in 1 day",
     group: "Yesterday",
   },
@@ -114,7 +125,9 @@ const completedGroups: CompletedTask[] = [
     category: "Strategy",
     priority: "High",
     added: "Added Oct 16",
+    createdMonth: currentMonthKey(),
     completedAt: "Yesterday, 1:10 PM",
+    completedMonth: currentMonthKey(),
     elapsed: "Completed in 4 days",
     group: "Yesterday",
   },
@@ -124,7 +137,9 @@ const completedGroups: CompletedTask[] = [
     category: "Audit",
     priority: "Low",
     added: "Added Oct 13",
+    createdMonth: currentMonthKey(),
     completedAt: "Mon, 3:20 PM",
+    completedMonth: currentMonthKey(),
     elapsed: "Completed in 6 days",
     group: "Earlier this week",
   },
@@ -134,7 +149,9 @@ const completedGroups: CompletedTask[] = [
     category: "Maintenance",
     priority: "Low",
     added: "Added Oct 14",
+    createdMonth: currentMonthKey(),
     completedAt: "Mon, 5:12 PM",
+    completedMonth: currentMonthKey(),
     elapsed: "Completed in 3 days",
     group: "Earlier this week",
   },
@@ -177,6 +194,32 @@ function normalizePriority(value: unknown): Priority | undefined {
   return undefined;
 }
 
+function currentMonthKey() {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+}
+
+function normalizeCompletedMonth(value: unknown) {
+  const currentMonth = currentMonthKey();
+  return value === "2026-10" || typeof value !== "string" ? currentMonth : value;
+}
+
+function normalizeCreatedMonth(value: unknown) {
+  return typeof value === "string" && /^\d{4}-\d{2}$/.test(value) ? value : currentMonthKey();
+}
+
+function getRecentMonthKeys(count: number) {
+  const now = new Date();
+  return Array.from({ length: count }, (_, index) => {
+    const month = new Date(now.getFullYear(), now.getMonth() - (count - index - 1), 1);
+    const key = `${month.getFullYear()}-${String(month.getMonth() + 1).padStart(2, "0")}`;
+    return {
+      key,
+      label: month.toLocaleDateString("en-US", { month: "short" }),
+    };
+  });
+}
+
 export default function Page() {
   const [activeTab, setActiveTab] = useState<"new-task" | "done" | "analytics">("new-task");
   const [isAddFormOpen, setIsAddFormOpen] = useState(false);
@@ -216,6 +259,7 @@ export default function Page() {
               const priority = normalizePriority(task.priority);
               return {
                 ...task,
+                createdMonth: normalizeCreatedMonth(task.createdMonth),
                 priority,
                 urgent: task.urgent || priority === "High",
               };
@@ -226,7 +270,10 @@ export default function Page() {
           setCompletedList(
             parsedActivity.completedList.map((task) => ({
               ...task,
+              createdMonth: task.createdMonth ?? currentMonthKey(),
               priority: normalizePriority(task.priority) ?? "Low",
+              createdMonth: normalizeCreatedMonth(task.createdMonth),
+              completedMonth: normalizeCompletedMonth(task.completedMonth),
             })),
           );
         }
@@ -326,7 +373,9 @@ export default function Page() {
         category: task.category ?? "Work",
         priority: task.priority ?? "Low",
         added: "Added just now",
+        createdMonth: normalizeCreatedMonth(task.createdMonth),
         completedAt: "Today, just now",
+        completedMonth: currentMonthKey(),
         elapsed: "Completed just now",
         group: "Today",
       },
@@ -345,6 +394,7 @@ export default function Page() {
         title: task.title,
         category: task.category,
         priority: task.priority,
+        createdMonth: normalizeCreatedMonth(task.createdMonth),
         date: "Today",
         deadlineTime: undefined,
         urgent: task.priority === "High",
@@ -387,6 +437,9 @@ export default function Page() {
       category: newTaskType || undefined,
       priority: newTaskPriority || undefined,
       date: newTaskDeadline || "",
+      createdMonth: editingTaskId === null
+        ? currentMonthKey()
+        : normalizeCreatedMonth(taskList.find((task) => task.id === editingTaskId)?.createdMonth),
       deadlineTime: newTaskDeadlineTime || undefined,
       urgent: newTaskPriority === "High",
     };
@@ -406,6 +459,18 @@ export default function Page() {
       counts[task.category] = (counts[task.category] ?? 0) + 1;
       return counts;
     }, {});
+    const monthlyCompletionCounts = getRecentMonthKeys(6).map((month) => {
+      const completed = completedList.filter((task) => task.completedMonth === month.key).length;
+      const total = taskList.filter((task) => task.createdMonth === month.key).length
+        + completedList.filter((task) => task.createdMonth === month.key).length;
+
+      return {
+        ...month,
+        completed,
+        total,
+        rate: total === 0 ? 0 : Math.round((completed / total) * 100),
+      };
+    });
 
     return {
       totalTrackedTasks,
@@ -416,6 +481,7 @@ export default function Page() {
       completedToday: completedList.filter((task) => task.group === "Today").length,
       categoryCounts,
       maxCategoryCount: Math.max(1, ...Object.values(categoryCounts)),
+      monthlyCompletionCounts,
     };
   }, [completedList, taskList]);
 
@@ -800,6 +866,32 @@ export default function Page() {
                         </div>
                       ))
                     )}
+                  </div>
+                </section>
+
+                <section className="rounded-xl bg-white p-4 shadow-sm">
+                  <div className="flex items-center justify-between">
+                    <h2 className="text-[16px] font-semibold text-[#191c1e]">Monthly completion rate</h2>
+                    <span className="text-[11px] text-[#77767e]">Last 6 months</span>
+                  </div>
+                  <div className="mt-5 grid grid-cols-6 items-end gap-2">
+                    {analytics.monthlyCompletionCounts.map((month) => (
+                      <div key={month.key} className="flex min-w-0 flex-col items-center gap-2">
+                        <span className="text-[11px] font-semibold text-[#006c49]">{month.rate}%</span>
+                        <div className="relative h-24 min-h-0 w-full overflow-hidden rounded-md bg-[#f2f4f6]">
+                          <div
+                            className="absolute inset-x-0 bottom-0 rounded-md bg-[#006c49] transition-all"
+                            style={{
+                              height: `${Math.min(100, Math.max(0, month.rate))}%`,
+                            }}
+                          />
+                        </div>
+                        <span className="text-[10px] font-medium text-[#77767e]">{month.label}</span>
+                        <span className="text-[9px] text-[#77767e]">
+                          {month.completed}/{month.total}
+                        </span>
+                      </div>
+                    ))}
                   </div>
                 </section>
 
