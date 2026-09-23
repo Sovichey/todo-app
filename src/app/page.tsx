@@ -351,6 +351,10 @@ export default function Page() {
   const [showDeletedTasks, setShowDeletedTasks] = useState(false);
   const [isDeleteAllConfirmOpen, setIsDeleteAllConfirmOpen] = useState(false);
   const [selectedDeletedIds, setSelectedDeletedIds] = useState<number[]>([]);
+  const [doneActionConfirm, setDoneActionConfirm] = useState<{
+    action: "restore" | "delete";
+    taskId: number;
+  } | null>(null);
   const [selectedCalendarDay, setSelectedCalendarDay] = useState<string | null>(null);
   const [currentTime, setCurrentTime] = useState(() => new Date());
   const [taskCalendarMonth, setTaskCalendarMonth] = useState(() => new Date());
@@ -604,6 +608,21 @@ export default function Page() {
       },
       ...previous,
     ]);
+  };
+
+  const requestDoneActionConfirmation = (action: "restore" | "delete", taskId: number) => {
+    setDoneActionConfirm({ action, taskId });
+  };
+
+  const confirmDoneAction = () => {
+    if (!doneActionConfirm) return;
+
+    if (doneActionConfirm.action === "restore") {
+      handleRestore(doneActionConfirm.taskId);
+    } else {
+      handleDelete(doneActionConfirm.taskId);
+    }
+    setDoneActionConfirm(null);
   };
 
   const handleDeleteActive = (id: number) => {
@@ -1158,6 +1177,41 @@ export default function Page() {
                 </div>
               </div>
             )}
+          </div>
+        )}
+        {doneActionConfirm && (
+          <div className="modal-backdrop fixed inset-0 z-[80] flex items-center justify-center bg-[#080c21]/35 px-5">
+            <div className="w-full max-w-[320px] rounded-xl bg-white p-5 shadow-[0_16px_40px_rgba(25,28,30,0.2)]">
+              <p className="text-[15px] font-semibold text-[#191c1e]">
+                {doneActionConfirm.action === "restore" ? "Restore this task?" : "Delete this task permanently?"}
+              </p>
+              <p className="mt-2 text-[12px] leading-relaxed text-[#77767e]">
+                {doneActionConfirm.action === "restore"
+                  ? "The task will move back to your active tasks."
+                  : "This task will be moved to Recently deleted and kept for 30 days."}
+              </p>
+              <div className="mt-5 flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setDoneActionConfirm(null)}
+                  className="rounded-md px-3 py-2 text-[11px] font-semibold text-[#46464d] hover:bg-[#eceef0]"
+                >
+                  No
+                </button>
+                <button
+                  type="button"
+                  onClick={confirmDoneAction}
+                  className={[
+                    "done-action-confirm rounded-md px-3 py-2 text-[11px] font-semibold text-white",
+                    doneActionConfirm.action === "restore"
+                      ? "bg-[#006c49] hover:bg-[#005236]"
+                      : "confirm-delete-action bg-[#ba1a1a] hover:bg-[#9b1515]",
+                  ].join(" ")}
+                >
+                  Yes
+                </button>
+              </div>
+            </div>
           </div>
         )}
         {activeTab !== "done" ? (
@@ -2019,7 +2073,7 @@ export default function Page() {
                           <div className="flex items-start gap-3">
                             <button
                               type="button"
-                              onClick={() => handleRestore(item.id)}
+                              onClick={() => requestDoneActionConfirmation("restore", item.id)}
                               className="done-checkbox mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#006c49] text-white shadow-sm transition-transform active:scale-90"
                               title="Click to reopen task"
                             >
@@ -2039,7 +2093,7 @@ export default function Page() {
                             <div className="flex items-center gap-1">
                               <button
                                 type="button"
-                                onClick={() => handleRestore(item.id)}
+                                onClick={() => requestDoneActionConfirmation("restore", item.id)}
                                 className="done-restore-button rounded-lg p-1.5 text-[#46464d] hover:bg-[#f2f4f6] hover:text-[#191c1e]"
                                 title="Restore task"
                               >
@@ -2047,7 +2101,7 @@ export default function Page() {
                               </button>
                               <button
                                 type="button"
-                                onClick={() => handleDelete(item.id)}
+                                onClick={() => requestDoneActionConfirmation("delete", item.id)}
                                 className="delete-task-action rounded-lg p-1.5 text-[#46464d] hover:bg-[#ffdad6] hover:text-[#ba1a1a]"
                                 title="Delete permanently"
                               >

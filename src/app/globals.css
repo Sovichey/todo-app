@@ -326,6 +326,20 @@ input {
   background-color: rgb(8 12 33 / 65%);
 }
 
+.app-dark .done-action-confirm {
+  color: rgb(30, 34, 56);
+}
+
+.app-dark .confirm-delete-action {
+  background-color: #ff6b6b;
+  color: #ffffff;
+}
+
+.app-dark .confirm-delete-action:hover {
+  background-color: #7f1d1d;
+  color: #ffffff;
+}
+
 .app-dark .monthly-export-card {
   background: linear-gradient(110deg, #26304a 0%, #1e2238 52%, #182039 100%);
 }
@@ -359,7 +373,13 @@ input {
   color: #ff8585;
 }
 
-.app-dark .task-nav-arrow:hover,
+.app-dark .analytics-year-nav:hover,
+.app-dark .task-calendar-nav:hover,
+.app-dark .task-nav-arrow:hover {
+  background-color: #6cf8bb;
+  color: rgb(30, 34, 56);
+}
+
 .app-dark .task-menu-trigger:hover,
 .app-dark .edit-task-menu:hover,
 .app-dark .edit-task-menu:hover svg {
