@@ -17,9 +17,11 @@ import {
   Heart,
   History,
   MoreVertical,
+  Moon,
   Pencil,
   Search,
   Sparkles,
+  Sun,
   Target,
   Trash2,
   TrendingUp,
@@ -343,6 +345,7 @@ export default function Page() {
   const [currentTime, setCurrentTime] = useState(() => new Date());
   const [taskCalendarMonth, setTaskCalendarMonth] = useState(() => new Date());
   const [isTaskCalendarOpen, setIsTaskCalendarOpen] = useState(false);
+  const [isDarkMode, setIsDarkMode] = useState(false);
   const taskMenuRef = useRef<HTMLDivElement | null>(null);
   const filterScrollRef = useRef<HTMLDivElement | null>(null);
   const notificationRef = useRef<HTMLDivElement | null>(null);
@@ -363,6 +366,7 @@ export default function Page() {
           taskList?: Task[];
           completedList?: CompletedTask[];
           deletedList?: DeletedTask[];
+          isDarkMode?: boolean;
         };
 
         // Restore persisted client state after hydration.
@@ -370,6 +374,9 @@ export default function Page() {
         if (parsedActivity.activeTab) setActiveTab(parsedActivity.activeTab);
         if (typeof parsedActivity.showDeletedTasks === "boolean") {
           setShowDeletedTasks(parsedActivity.showDeletedTasks);
+        }
+        if (typeof parsedActivity.isDarkMode === "boolean") {
+          setIsDarkMode(parsedActivity.isDarkMode);
         }
         if (Array.isArray(parsedActivity.taskList)) {
           setTaskList(
@@ -426,12 +433,13 @@ export default function Page() {
           taskList,
           completedList,
           deletedList,
+          isDarkMode,
         }),
       );
     } catch (error) {
       console.error("Unable to save TverTask activity.", error);
     }
-  }, [activeTab, completedList, deletedList, isHydrated, showDeletedTasks, taskList]);
+  }, [activeTab, completedList, deletedList, isDarkMode, isHydrated, showDeletedTasks, taskList]);
 
   useEffect(() => {
     const timer = window.setInterval(() => setCurrentTime(new Date()), 60000);
@@ -716,6 +724,13 @@ export default function Page() {
     setIsDeleteAllConfirmOpen(false);
   };
 
+  const handleTabChange = (tab: "new-task" | "done" | "analytics") => {
+    if (tab !== "analytics") {
+      setSelectedCalendarDay(null);
+    }
+    setActiveTab(tab);
+  };
+
   const toggleDeletedTask = (id: number) => {
     setSelectedDeletedIds((previous) =>
       previous.includes(id) ? previous.filter((selectedId) => selectedId !== id) : [...previous, id],
@@ -848,7 +863,7 @@ export default function Page() {
   };
 
   return (
-    <div className="min-h-screen bg-[#f7f9fb] text-[#191c1e]">
+    <div className={isDarkMode ? "app-dark min-h-screen bg-[#101426] text-[#f4f7ff]" : "min-h-screen bg-[#f7f9fb] text-[#191c1e]"}>
       <header className="fixed inset-x-0 top-0 z-50 border-b border-black/5 bg-[#f7f9fb]/80 backdrop-blur-xl">
         <div className="mx-auto flex h-16 max-w-[480px] items-center justify-between px-5">
           <div className="flex items-center gap-3">
@@ -880,21 +895,21 @@ export default function Page() {
                 )}
               </button>
               {isNotificationsOpen && (
-                <div className="absolute right-0 top-11 z-40 w-64 rounded-xl border border-[#e6e8ea] bg-white p-3 shadow-[0_10px_24px_rgba(25,28,30,0.14)]">
+                <div className="notification-popover absolute right-0 top-11 z-40 w-64 rounded-xl border border-[#e6e8ea] bg-white p-3 shadow-[0_10px_24px_rgba(25,28,30,0.14)]">
                   <div className="flex items-center justify-between">
-                    <h2 className="text-[13px] font-semibold text-[#191c1e]">Notifications</h2>
-                    <span className="text-[10px] font-medium text-[#ba1a1a]">
+                    <h2 className="notification-heading text-[13px] font-semibold text-[#191c1e]">Notifications</h2>
+                    <span className="notification-overdue-count text-[10px] font-medium text-[#ba1a1a]">
                       {overdueTasks.length} overdue
                     </span>
                   </div>
                   {overdueTasks.length === 0 ? (
-                    <p className="mt-3 text-[12px] text-[#77767e]">You have no missed deadlines.</p>
+                    <p className="notification-empty mt-3 text-[12px] text-[#77767e]">You have no missed deadlines.</p>
                   ) : (
                     <div className="mt-2 flex max-h-56 flex-col gap-2 overflow-y-auto">
                       {overdueTasks.map((task) => (
-                        <div key={task.id} className="rounded-lg bg-[#ffdad6]/40 p-2">
-                          <p className="text-[12px] font-semibold leading-tight text-[#191c1e]">{task.title}</p>
-                          <p className="mt-1 text-[10px] text-[#ba1a1a]">
+                        <div key={task.id} className="notification-item rounded-lg bg-[#ffdad6]/40 p-2">
+                          <p className="notification-task-title text-[12px] font-semibold leading-tight text-[#191c1e]">{task.title}</p>
+                          <p className="notification-deadline mt-1 text-[10px] text-[#ba1a1a]">
                             Missed deadline: {formatDeadline(task.date)}
                             {task.deadlineTime ? ` at ${formatDeadlineTime(task.deadlineTime)}` : ""}
                           </p>
@@ -905,32 +920,40 @@ export default function Page() {
                 </div>
               )}
             </div>
-            <img
-              alt="Profile"
-              className="h-8 w-8 rounded-full object-cover"
-              src="https://lh3.googleusercontent.com/aida-public/AB6AXuCDUu135-gaUPcnCYtr-F2Tj_TJJvU3YNjIvX2UspT-4gYftZDi2psvIgHsvOYQDTjn2G-w_H3H8cMJCGFYFOdJPs-j_eIQPpyPx_JUMXvww6MguvnMhTfDi0mM-Tgh1wZJ1aR34tWbavn9P-uyV29VEa_j464Qy0-MxI2sHrBX7iypYwObt3v1XsWl96Oa0oovcUkIzRHCAGZ0kQwbizNUVmJwf6-AM6n-PBX8EVX0pws3xJoc82qk"
-            />
+            <button
+              type="button"
+              aria-label={isDarkMode ? "Switch to light mode" : "Switch to dark mode"}
+              onClick={() => setIsDarkMode((darkMode) => !darkMode)}
+              className={[
+                "rounded-full border p-2 transition-colors",
+                isDarkMode
+                  ? "border-[#39415e] bg-[#1e2238] text-[#6cf8bb] hover:bg-[#282e47]"
+                  : "border-[#c7cbd0] bg-white text-[#080c21] hover:bg-[#f2f4f6]",
+              ].join(" ")}
+            >
+              {isDarkMode ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+            </button>
           </div>
         </div>
       </header>
 
       <main className="mx-auto flex min-h-screen w-full max-w-[480px] flex-col bg-[#f7f9fb] px-5 pb-32 pt-20">
         {showDeletedTasks && (activeTab === "done" || activeTab === "analytics") && (
-          <div className="fixed inset-0 z-[60] overflow-y-auto bg-[#f7f9fb] px-4 pb-28 pt-4">
+          <div className="recently-deleted-page fixed inset-0 z-[60] overflow-y-auto bg-[#f7f9fb] px-4 pb-28 pt-4">
             <div className="mx-auto flex w-full max-w-[480px] flex-col gap-3">
               <button
                 type="button"
                 onClick={closeDeletedTasks}
-                className="flex w-fit items-center gap-1 rounded-md px-1.5 py-1 text-[12px] font-semibold text-[#46464d] hover:bg-[#eceef0]"
+                className="recently-deleted-back flex w-fit items-center gap-1 rounded-md px-1.5 py-1 text-[12px] font-semibold text-[#46464d] hover:bg-[#eceef0]"
               >
                 <ChevronLeft className="h-3.5 w-3.5" />
                 Back to {activeTab === "analytics" ? "Analytics" : "Done"}
               </button>
-              <div className="rounded-xl bg-white p-4 shadow-sm">
+              <div className="recently-deleted-card rounded-xl bg-white p-4 shadow-sm">
                 <div className="flex items-center justify-between">
                   <div className="min-w-0">
-                    <h2 className="text-[18px] font-semibold text-[#191c1e]">Recently deleted</h2>
-                    <p className="mt-1 max-w-[180px] text-[11px] leading-relaxed text-[#77767e]">
+                    <h2 className="recently-deleted-title text-[18px] font-semibold text-[#191c1e]">Recently deleted</h2>
+                    <p className="recently-deleted-description mt-1 max-w-[180px] text-[11px] leading-relaxed text-[#77767e]">
                       Tasks are permanently deleted after 30 days.
                     </p>
                   </div>
@@ -938,7 +961,7 @@ export default function Page() {
                     type="button"
                     onClick={toggleAllDeletedTasks}
                     disabled={retainedDeletedList.length === 0}
-                    className="inline-flex shrink-0 items-center gap-1 rounded-md border border-[#d8dce0] px-2 py-1.5 text-[10px] font-semibold text-[#46464d] hover:bg-[#f2f4f6] disabled:cursor-not-allowed disabled:opacity-40"
+                    className="recently-deleted-select-all inline-flex shrink-0 items-center gap-1 rounded-md border border-[#d8dce0] px-2 py-1.5 text-[10px] font-semibold text-[#46464d] hover:bg-[#f2f4f6] disabled:cursor-not-allowed disabled:opacity-40"
                   >
                     {allDeletedSelected ? "Unselect all" : "Select all"}
                   </button>
@@ -953,7 +976,7 @@ export default function Page() {
                         30 - Math.ceil((currentTime.getTime() - new Date(task.deletedAt).getTime()) / 86400000),
                       );
                       return (
-                        <div key={task.id} className="flex items-center gap-2 rounded-lg bg-[#f2f4f6] p-2.5">
+                        <div key={task.id} className="recently-deleted-item flex items-center gap-2 rounded-lg bg-[#f2f4f6] p-2.5">
                           <button
                             type="button"
                             role="checkbox"
@@ -970,15 +993,15 @@ export default function Page() {
                             <Check className="h-3 w-3" />
                           </button>
                           <div className="min-w-0 flex-1">
-                            <p className="break-words text-[12px] font-semibold leading-snug text-[#191c1e]">{task.title}</p>
-                            <p className="mt-1 text-[9px] text-[#ba1a1a]">
+                            <p className="recently-deleted-task-title break-words text-[12px] font-semibold leading-snug text-[#191c1e]">{task.title}</p>
+                            <p className="recently-deleted-expiry mt-1 text-[9px] text-[#ba1a1a]">
                               Permanently deleted in {daysLeft} day{daysLeft === 1 ? "" : "s"}
                             </p>
                           </div>
                           <button
                             type="button"
                             onClick={() => handleRestoreDeleted(task.id)}
-                            className="ml-auto shrink-0 rounded-md bg-[#006c49] px-2.5 py-1.5 text-[10px] font-semibold text-white hover:bg-[#005236]"
+                            className="recently-deleted-restore ml-auto shrink-0 rounded-md bg-[#006c49] px-2.5 py-1.5 text-[10px] font-semibold text-white hover:bg-[#005236]"
                           >
                             Restore
                           </button>
@@ -997,7 +1020,7 @@ export default function Page() {
                 <button
                   type="button"
                   onClick={() => setIsDeleteAllConfirmOpen(true)}
-                  className="inline-flex items-center gap-1 rounded-md bg-[#ba1a1a] px-3 py-2 text-[10px] font-semibold text-white hover:bg-[#9b1515]"
+                  className="destructive-delete-button inline-flex items-center gap-1 rounded-md bg-[#ba1a1a] px-3 py-2 text-[10px] font-semibold text-white hover:bg-[#9b1515]"
                 >
                   <Trash2 className="h-3 w-3" />
                   Delete selected
@@ -1030,7 +1053,7 @@ export default function Page() {
                         setSelectedDeletedIds([]);
                         setIsDeleteAllConfirmOpen(false);
                       }}
-                      className="rounded-md bg-[#ba1a1a] px-3 py-2 text-[11px] font-semibold text-white hover:bg-[#9b1515]"
+                      className="destructive-delete-button rounded-md bg-[#ba1a1a] px-3 py-2 text-[11px] font-semibold text-white hover:bg-[#9b1515]"
                     >
                       Yes, delete selected
                     </button>
@@ -1072,7 +1095,14 @@ export default function Page() {
                     className="text-[#006c49]"
                   />
                 </svg>
-                <span className="absolute text-[10px] font-semibold text-[#191c1e]">{focusProgress}%</span>
+                <span
+                  className={[
+                    "absolute text-[10px] font-semibold",
+                    isDarkMode ? "text-[#006c49]" : "text-[#191c1e]",
+                  ].join(" ")}
+                >
+                  {focusProgress}%
+                </span>
               </div>
             </div>
 
@@ -1186,13 +1216,13 @@ export default function Page() {
                     <button
                       type="button"
                       onClick={resetTaskForm}
-                      className="rounded-lg px-3 py-2 text-[12px] font-medium text-[#46464d] hover:bg-[#f2f4f6]"
+                      className="cancel-task-button rounded-lg px-3 py-2 text-[12px] font-medium text-[#46464d] hover:bg-[#f2f4f6]"
                     >
                       Cancel
                     </button>
                     <button
                       type="submit"
-                      className="rounded-lg bg-[#006c49] px-4 py-2 text-[12px] font-semibold text-white hover:bg-[#005236]"
+                      className="save-task-button rounded-lg bg-[#006c49] px-4 py-2 text-[12px] font-semibold text-white hover:bg-[#005236]"
                     >
                       {editingTaskId === null ? "Save task" : "Save changes"}
                     </button>
@@ -1215,7 +1245,7 @@ export default function Page() {
                     type="button"
                     aria-label="Clear task search"
                     onClick={() => setNewTaskSearch("")}
-                    className="rounded-full p-1 text-[#77767e] hover:bg-[#e6e8ea] hover:text-[#191c1e]"
+                    className="search-clear-button rounded-full p-1 text-[#77767e] hover:bg-[#e6e8ea] hover:text-[#191c1e]"
                   >
                     <X className="h-4 w-4" />
                   </button>
@@ -1309,7 +1339,7 @@ export default function Page() {
                   type="button"
                   aria-label="Scroll task types left"
                   onClick={() => moveFilters("left")}
-                  className="shrink-0 rounded-md p-1 text-[#46464d] hover:bg-[#f2f4f6]"
+                  className="task-nav-arrow shrink-0 rounded-md p-1 text-[#46464d] hover:bg-[#f2f4f6]"
                 >
                   <ChevronLeft className="h-4 w-4" />
                 </button>
@@ -1334,7 +1364,7 @@ export default function Page() {
                   type="button"
                   aria-label="Scroll task types right"
                   onClick={() => moveFilters("right")}
-                  className="shrink-0 rounded-md p-1 text-[#46464d] hover:bg-[#f2f4f6]"
+                  className="task-nav-arrow shrink-0 rounded-md p-1 text-[#46464d] hover:bg-[#f2f4f6]"
                 >
                   <ChevronRight className="h-4 w-4" />
                 </button>
@@ -1343,7 +1373,11 @@ export default function Page() {
 
             {filteredTasks.length === 0 && activeTab === "new-task" ? (
               <div className="flex flex-col items-center justify-center rounded-xl bg-white p-8 text-center shadow-sm">
-                <div className="mb-3 flex h-14 w-14 items-center justify-center rounded-full bg-[#6cf8bb] text-[#006c49]">
+                <div
+                  className={[
+                    "empty-state-icon mb-3 flex h-14 w-14 items-center justify-center rounded-full bg-[#6cf8bb] text-[#006c49]",
+                  ].join(" ")}
+                >
                   {newTaskSearch.trim() || activeFilter !== "All" ? (
                     <FolderSearch className="h-[30px] w-[30px]" />
                   ) : (
@@ -1368,7 +1402,7 @@ export default function Page() {
                     key={task.id}
                     className="relative overflow-visible rounded-xl p-4 shadow-sm transition-all duration-300 hover:shadow-md"
                     style={{
-                      background: `linear-gradient(to right, ${task.priority === "High" ? "#ba1a1a" : "#006c49"} 0 6px, #ffffff 6px 100%)`,
+                      background: `linear-gradient(to right, ${task.priority === "High" ? (isDarkMode ? "#ff6b6b" : "#ba1a1a") : isDarkMode ? "#6cf8bb" : "#006c49"} 0 6px, ${isDarkMode ? "#1e2238" : "#ffffff"} 6px 100%)`,
                     }}
                   >
                     <div className="flex items-start gap-3">
@@ -1376,7 +1410,7 @@ export default function Page() {
                         type="button"
                         aria-label="Mark task complete"
                         onClick={() => handleComplete(task.id)}
-                        className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#f2f4f6] text-transparent transition-colors hover:bg-[#6cf8bb] hover:text-[#00714d]"
+                        className="new-task-complete-checkbox mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#f2f4f6] text-transparent transition-colors hover:bg-[#6cf8bb] hover:text-[#00714d]"
                       >
                         <Check className="h-[16px] w-[16px] font-bold" />
                       </button>
@@ -1391,7 +1425,7 @@ export default function Page() {
                               aria-label={`Actions for ${task.title}`}
                               onClick={() => setOpenTaskMenuId((current) => (current === task.id ? null : task.id))}
                               className={[
-                                "shrink-0 rounded-lg border p-1.5 transition-colors",
+                                "task-menu-trigger shrink-0 rounded-lg border p-1.5 transition-colors",
                                 openTaskMenuId === task.id
                                   ? "border-[#191c1e] bg-[#f2f4f6] text-[#191c1e]"
                                   : "border-transparent text-[#77767e] hover:border-[#191c1e] hover:bg-[#f2f4f6] hover:text-[#191c1e]",
@@ -1404,7 +1438,7 @@ export default function Page() {
                                 <button
                                   type="button"
                                   onClick={() => handleEditTask(task)}
-                                  className="flex h-9 w-full items-center gap-2 whitespace-nowrap px-3 text-left text-[12px] font-medium text-[#191c1e] hover:bg-[#f2f4f6]"
+                                  className="edit-task-menu flex h-9 w-full items-center gap-2 whitespace-nowrap px-3 text-left text-[12px] font-medium text-[#191c1e] hover:bg-[#f2f4f6]"
                                 >
                                   <Pencil className="h-3.5 w-3.5 text-[#46464d]" />
                                   Edit task
@@ -1412,7 +1446,7 @@ export default function Page() {
                                 <button
                                   type="button"
                                   onClick={() => handleDeleteActive(task.id)}
-                                  className="flex h-9 w-full items-center gap-2 whitespace-nowrap px-3 text-left text-[12px] font-medium text-[#ba1a1a] hover:bg-[#ffdad6]/40"
+                                  className="delete-task-menu flex h-9 w-full items-center gap-2 whitespace-nowrap px-3 text-left text-[12px] font-medium text-[#ba1a1a] hover:bg-[#ffdad6]/40"
                                 >
                                   <Trash2 className="h-3.5 w-3.5" />
                                   Delete task
@@ -1534,7 +1568,7 @@ export default function Page() {
                       <h2 className="text-[16px] font-semibold text-[#191c1e]">{currentMonthCalendar.label} activity</h2>
                       <p className="mt-1 text-[11px] text-[#77767e]">Green days show when you finished a task.</p>
                     </div>
-                    <span className="shrink-0 rounded-full bg-[#d8fbe9] px-2 py-1 text-[10px] font-semibold text-[#006c49]">
+                    <span className="analytics-task-count shrink-0 rounded-full bg-[#d8fbe9] px-2 py-1 text-[10px] font-semibold text-[#006c49]">
                       {currentMonthCalendar.completedTaskCount}/{currentMonthCalendar.totalTaskCount} tasks
                     </span>
                   </div>
@@ -1556,7 +1590,7 @@ export default function Page() {
                           }
                           aria-label={`${currentMonthCalendar.label} ${day.day}${day.completed ? ", task completed" : ""}`}
                           className={[
-                            "flex aspect-square items-center justify-center rounded-md text-[11px] font-semibold transition-colors",
+                            "analytics-calendar-day flex aspect-square items-center justify-center rounded-md text-[11px] font-semibold transition-colors",
                             day.completed
                               ? "bg-[#006c49] text-white hover:bg-[#00583c]"
                               : "bg-[#f2f4f6] text-[#77767e]",
@@ -1570,9 +1604,9 @@ export default function Page() {
                     )}
                   </div>
                   {selectedCalendarTasks.length > 0 && (
-                    <div className="mt-3 rounded-lg border border-[#b9efd3] bg-[#effdf5] p-3">
+                    <div className="analytics-selected-day mt-3 rounded-lg border border-[#b9efd3] bg-[#effdf5] p-3">
                       <div className="flex items-center justify-between gap-2">
-                        <span className="text-[11px] font-semibold leading-[normal] text-[#006c49]">
+                        <span className="analytics-selected-day-heading text-[11px] font-semibold leading-[normal] text-[#006c49]">
                           Completed on {new Date(`${selectedCalendarDay}T00:00:00`).toLocaleDateString("en-US", {
                             month: "short",
                             day: "numeric",
@@ -1581,19 +1615,19 @@ export default function Page() {
                         <button
                           type="button"
                           onClick={() => setSelectedCalendarDay(null)}
-                          className="text-[11px] font-semibold leading-[normal] text-[#006c49] hover:text-[#004d35]"
+                          className="analytics-selected-day-heading text-[11px] font-semibold leading-[normal] text-[#006c49] hover:text-[#004d35]"
                           style={{ fontSize: "11px", lineHeight: "normal" }}
                         >
                           {selectedCalendarTasks.length} task{selectedCalendarTasks.length === 1 ? "" : "s"}
                         </button>
                       </div>
-                      <div className="mt-2 flex flex-col gap-1">
+                      <ul className="mt-2 flex list-disc flex-col gap-1 pl-4">
                         {selectedCalendarTasks.map((title, index) => (
-                          <p key={`${selectedCalendarDay}-${index}`} className="text-[11px] text-[#46464d]">
+                          <li key={`${selectedCalendarDay}-${index}`} className="analytics-selected-day-task text-[11px] text-[#46464d]">
                             {title}
-                          </p>
+                          </li>
                         ))}
-                      </div>
+                      </ul>
                     </div>
                   )}
                 </section>
@@ -1606,7 +1640,7 @@ export default function Page() {
                         type="button"
                         aria-label={`View ${analyticsYear - 1}`}
                         onClick={() => setAnalyticsYear((year) => year - 1)}
-                        className="rounded-md p-1 text-[#46464d] hover:bg-[#f2f4f6]"
+                        className="analytics-year-nav rounded-md p-1 text-[#46464d] hover:bg-[#f2f4f6]"
                       >
                         <ChevronLeft className="h-4 w-4" />
                       </button>
@@ -1617,7 +1651,7 @@ export default function Page() {
                         type="button"
                         aria-label={`View ${analyticsYear + 1}`}
                         onClick={() => setAnalyticsYear((year) => year + 1)}
-                        className="rounded-md p-1 text-[#46464d] hover:bg-[#f2f4f6]"
+                        className="analytics-year-nav rounded-md p-1 text-[#46464d] hover:bg-[#f2f4f6]"
                       >
                         <ChevronRight className="h-4 w-4" />
                       </button>
@@ -1675,7 +1709,7 @@ export default function Page() {
                   <ChevronRight className="h-5 w-5 text-[#46464d]" />
                 </button>
 
-                <section className="rounded-xl bg-gradient-to-r from-[#6cf8bb]/20 via-white to-white p-4 shadow-sm">
+                <section className="flow-insight-card rounded-xl bg-gradient-to-r from-[#6cf8bb]/20 via-white to-white p-4 shadow-sm">
                   <div className="flex items-start gap-3">
                     <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#6ffbbe] text-[#002113]">
                       <TrendingUp className="h-5 w-5" />
@@ -1752,7 +1786,7 @@ export default function Page() {
                     type="button"
                     aria-label="Clear completed task search"
                     onClick={() => setDoneSearch("")}
-                    className="rounded-full p-1 text-[#77767e] hover:bg-[#e6e8ea] hover:text-[#191c1e]"
+                    className="search-clear-button rounded-full p-1 text-[#77767e] hover:bg-[#e6e8ea] hover:text-[#191c1e]"
                   >
                     <X className="h-4 w-4" />
                   </button>
@@ -1763,7 +1797,7 @@ export default function Page() {
                   type="button"
                   aria-label="Scroll completed task types left"
                   onClick={() => moveFilters("left")}
-                  className="shrink-0 rounded-md p-1 text-[#46464d] hover:bg-[#f2f4f6]"
+                  className="task-nav-arrow shrink-0 rounded-md p-1 text-[#46464d] hover:bg-[#f2f4f6]"
                 >
                   <ChevronLeft className="h-4 w-4" />
                 </button>
@@ -1788,7 +1822,7 @@ export default function Page() {
                   type="button"
                   aria-label="Scroll completed task types right"
                   onClick={() => moveFilters("right")}
-                  className="shrink-0 rounded-md p-1 text-[#46464d] hover:bg-[#f2f4f6]"
+                  className="task-nav-arrow shrink-0 rounded-md p-1 text-[#46464d] hover:bg-[#f2f4f6]"
                 >
                   <ChevronRight className="h-4 w-4" />
                 </button>
@@ -1820,14 +1854,14 @@ export default function Page() {
                             <button
                               type="button"
                               onClick={() => handleRestore(item.id)}
-                              className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#006c49] text-white shadow-sm transition-transform active:scale-90"
+                              className="done-checkbox mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#006c49] text-white shadow-sm transition-transform active:scale-90"
                               title="Click to reopen task"
                             >
                               <Check className="h-[16px] w-[16px] font-bold" />
                             </button>
                             <div className="min-w-0 flex-1">
                               <div className="flex flex-wrap items-center gap-2">
-                                <span className="rounded bg-[#e1e0ff] px-1.5 py-0.5 text-[10px] font-semibold text-[#07006c]">
+                                <span className="done-task-priority rounded bg-[#e1e0ff] px-1.5 py-0.5 text-[10px] font-semibold text-[#07006c]">
                                   {item.priority}
                                 </span>
                                 <span className="rounded-full bg-[#eceef0] px-2 py-0.5 text-[10px] font-medium text-[#46464d]">
@@ -1840,7 +1874,7 @@ export default function Page() {
                               <button
                                 type="button"
                                 onClick={() => handleRestore(item.id)}
-                                className="rounded-lg p-1.5 text-[#46464d] hover:bg-[#f2f4f6] hover:text-[#191c1e]"
+                                className="done-restore-button rounded-lg p-1.5 text-[#46464d] hover:bg-[#f2f4f6] hover:text-[#191c1e]"
                                 title="Restore task"
                               >
                                 <Undo2 className="h-[18px] w-[18px]" />
@@ -1848,7 +1882,7 @@ export default function Page() {
                               <button
                                 type="button"
                                 onClick={() => handleDelete(item.id)}
-                                className="rounded-lg p-1.5 text-[#46464d] hover:bg-[#ffdad6] hover:text-[#ba1a1a]"
+                                className="delete-task-action rounded-lg p-1.5 text-[#46464d] hover:bg-[#ffdad6] hover:text-[#ba1a1a]"
                                 title="Delete permanently"
                               >
                                 <Trash2 className="h-[18px] w-[18px]" />
@@ -1873,7 +1907,7 @@ export default function Page() {
               </div>
             )}
 
-            <div className="rounded-xl bg-gradient-to-r from-[#6cf8bb]/20 via-white to-white p-4 shadow-sm">
+            <div className="efficiency-insight-card rounded-xl bg-gradient-to-r from-[#6cf8bb]/20 via-white to-white p-4 shadow-sm">
               <div className="flex items-center gap-3">
                 <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[#6ffbbe] text-[#002113] shadow-sm">
                   <TrendingUp className="h-[24px] w-[24px]" />
@@ -1898,7 +1932,7 @@ export default function Page() {
               type="button"
               onClick={() => {
                 closeDeletedTasks();
-                setActiveTab("new-task");
+                handleTabChange("new-task");
               }}
               className={[
                 "flex min-h-[44px] min-w-[44px] flex-col items-center justify-center py-1 transition-colors",
@@ -1912,7 +1946,7 @@ export default function Page() {
               type="button"
               onClick={() => {
                 closeDeletedTasks();
-                setActiveTab("done");
+                handleTabChange("done");
               }}
               className={[
                 "flex min-h-[44px] min-w-[44px] flex-col items-center justify-center py-1 transition-colors",
@@ -1926,7 +1960,7 @@ export default function Page() {
               type="button"
               onClick={() => {
                 closeDeletedTasks();
-                setActiveTab("analytics");
+                handleTabChange("analytics");
               }}
               className={[
                 "flex min-h-[44px] min-w-[44px] flex-col items-center justify-center py-1 transition-colors",

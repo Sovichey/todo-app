@@ -61,3 +61,294 @@ input {
 .filter-scroll:active {
   cursor: grabbing;
 }
+
+.app-dark {
+  color-scheme: dark;
+}
+
+.app-dark .bg-white {
+  background-color: #1e2238;
+}
+
+.app-dark .bg-\[\#f7f9fb\] {
+  background-color: #101426;
+}
+
+.app-dark .bg-\[\#f2f4f6\] {
+  background-color: #282e47;
+}
+
+.app-dark .bg-\[\#fbfcfd\] {
+  background-color: #252b42;
+}
+
+.app-dark [class*="bg-white"] {
+  background-color: #1e2238;
+}
+
+.app-dark [class*="bg-\[\#080c21\]"] {
+  background-color: #080c21;
+}
+
+.app-dark [class*="bg-\[\#e1e0ff\]"] {
+  background-color: #30365a;
+}
+
+.app-dark .done-task-priority {
+  color: #c0c1ff;
+}
+
+.app-dark [class*="bg-\[\#eceef0\]"] {
+  background-color: #30364f;
+}
+
+.app-dark [class*="bg-\[\#ba1a1a\]"] {
+  background-color: #ff6b6b;
+}
+
+.app-dark [class*="text-\[\#ba1a1a\]"] {
+  color: #ff8585;
+}
+
+.app-dark [class*="border-\[\#ba1a1a\]"] {
+  border-color: #ff8585;
+}
+
+.app-dark [class*="hover\:bg-\[\#9b1515\]"]:hover {
+  background-color: #7f1d1d;
+}
+
+.app-dark [class*="hover\:text-\[\#ba1a1a\]"]:hover {
+  color: #ff8585;
+}
+
+.app-dark .delete-task-menu:hover,
+.app-dark .delete-task-action:hover {
+  background-color: #4b2931;
+  color: #ff8585;
+}
+
+.app-dark .delete-task-menu:hover svg,
+.app-dark .delete-task-action:hover svg {
+  color: #ff8585;
+}
+
+.app-dark [class*="bg-\[\#006c49\]"] {
+  background-color: #6cf8bb;
+}
+
+.app-dark [class*="text-\[\#006c49\]"] {
+  color: #6cf8bb;
+}
+
+.app-dark .empty-state-icon {
+  color: #006c49;
+}
+
+.app-dark .done-checkbox {
+  background-color: #6cf8bb;
+  color: #006c49;
+}
+
+.app-dark .save-task-button {
+  color: rgb(30, 34, 56);
+}
+
+.app-dark .cancel-task-button:hover {
+  color: #000000;
+}
+
+.app-dark .search-clear-button:hover,
+.app-dark .search-clear-button:hover svg {
+  color: #000000;
+}
+
+.app-dark .new-task-complete-checkbox:hover {
+  background-color: #30364f;
+  color: #6cf8bb;
+}
+
+.app-dark .new-task-complete-checkbox:hover svg {
+  color: #6cf8bb;
+}
+
+.app-dark .done-restore-button:hover,
+.app-dark .done-restore-button:hover svg {
+  color: rgb(30, 34, 56);
+}
+
+.app-dark .flow-insight-card,
+.app-dark .efficiency-insight-card {
+  background: linear-gradient(110deg, #26304a 0%, #1e2238 52%, #182039 100%);
+}
+
+.app-dark .analytics-task-count {
+  background-color: #26304a;
+  color: #cbd3ed;
+}
+
+.app-dark .analytics-calendar-day {
+  color: rgb(30, 34, 56);
+}
+
+.app-dark .analytics-selected-day {
+  background-color: #6cf8bb;
+}
+
+.app-dark .analytics-selected-day-heading,
+.app-dark .analytics-selected-day-heading:hover {
+  color: rgb(30, 34, 56);
+}
+
+.app-dark .analytics-selected-day .analytics-selected-day-task {
+  color: rgb(30, 34, 56);
+}
+
+.app-dark .analytics-year-nav:hover,
+.app-dark .analytics-year-nav:hover svg {
+  color: #000000;
+}
+
+.app-dark .recently-deleted-page {
+  background-color: #101426;
+}
+
+.app-dark .recently-deleted-title,
+.app-dark .recently-deleted-task-title {
+  color: #f4f7ff;
+}
+
+.app-dark .recently-deleted-description {
+  color: #cbd3ed;
+}
+
+.app-dark .recently-deleted-back {
+  color: #cbd3ed;
+}
+
+.app-dark .recently-deleted-back:hover {
+  background-color: #6cf8bb;
+  color: rgb(30, 34, 56);
+}
+
+.app-dark .recently-deleted-card {
+  background-color: #1e2238;
+}
+
+.app-dark .recently-deleted-select-all {
+  border-color: #464d6b;
+  color: #cbd3ed;
+}
+
+.app-dark .recently-deleted-select-all:hover {
+  background-color: #6cf8bb;
+  color: rgb(30, 34, 56);
+}
+
+.app-dark .recently-deleted-item {
+  background-color: #282e47;
+}
+
+.app-dark .recently-deleted-expiry {
+  color: #ff8585;
+}
+
+.app-dark .recently-deleted-restore {
+  background-color: #6cf8bb;
+  color: rgb(30, 34, 56);
+}
+
+.app-dark .recently-deleted-restore:hover {
+  background-color: #55dca2;
+  color: #000000;
+}
+
+.app-dark .notification-popover {
+  border-color: #464d6b;
+  background-color: #1e2238;
+}
+
+.app-dark .notification-heading,
+.app-dark .notification-task-title {
+  color: #f4f7ff;
+}
+
+.app-dark .notification-overdue-count,
+.app-dark .notification-deadline {
+  color: #ff8585;
+}
+
+.app-dark .notification-empty {
+  color: #cbd3ed;
+}
+
+.app-dark .notification-item {
+  background-color: #4b2931;
+}
+
+.app-dark .destructive-delete-button {
+  background-color: #4b2931;
+  color: #ff8585;
+}
+
+.app-dark .destructive-delete-button:hover,
+.app-dark .destructive-delete-button:hover svg {
+  background-color: #7f1d1d;
+  color: #ff8585;
+}
+
+.app-dark .task-nav-arrow:hover,
+.app-dark .task-menu-trigger:hover,
+.app-dark .edit-task-menu:hover,
+.app-dark .edit-task-menu:hover svg {
+  color: #000000;
+}
+
+.app-dark [class*="border-\[\#006c49\]"] {
+  border-color: #6cf8bb;
+}
+
+.app-dark [class*="hover\:bg-\[\#005236\]"]:hover {
+  background-color: #55dca2;
+}
+
+.app-dark [class*="hover\:border-\[\#006c49\]"]:hover {
+  border-color: #6cf8bb;
+}
+
+.app-dark [class*="text-\[\#c2c5e2\]"],
+.app-dark [class*="text-\[\#dee1ff\]"] {
+  color: #cbd3ed;
+}
+
+.app-dark .text-\[\#191c1e\] {
+  color: #f4f7ff;
+}
+
+.app-dark .text-\[\#46464d\],
+.app-dark .text-\[\#77767e\] {
+  color: #c2c9df;
+}
+
+.app-dark .border-\[\#e6e8ea\],
+.app-dark .border-black\/5 {
+  border-color: #39415e;
+}
+
+.app-dark input,
+.app-dark select {
+  color: #f4f7ff;
+}
+
+.app-dark input::placeholder {
+  color: #aab2cc;
+}
+
+.app-dark header {
+  background-color: rgb(16 20 38 / 88%);
+}
+
+.app-dark nav > div > div {
+  background-color: rgb(30 34 56 / 94%);
+  border: 1px solid #39415e;
+}
