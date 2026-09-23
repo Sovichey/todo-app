@@ -21,7 +21,6 @@ import {
   Search,
   Sparkles,
   Target,
-  TimerReset,
   Trash2,
   TrendingUp,
   Undo2,
@@ -52,9 +51,11 @@ type CompletedTask = {
   category: Category;
   priority: Priority;
   added: string;
+  addedAt?: string;
   createdMonth?: string;
   createdAt?: string;
   completedAt: string;
+  completedAtExact?: string;
   completedMonth?: string;
   elapsed: string;
   group: "Today" | "Yesterday" | "Earlier this week";
@@ -243,6 +244,37 @@ function formatCreatedAt(value?: string) {
   })}`;
 }
 
+function formatExactDateTime(value: string | undefined, fallback: string) {
+  if (!value) return fallback;
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return fallback;
+
+  return date.toLocaleString("en-US", {
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  });
+}
+
+function getCompletionGroup(value?: string): CompletedTask["group"] {
+  if (!value) return "Earlier this week";
+
+  const completedAt = new Date(value);
+  if (Number.isNaN(completedAt.getTime())) return "Earlier this week";
+
+  const now = new Date();
+  const completedDate = new Date(completedAt.getFullYear(), completedAt.getMonth(), completedAt.getDate());
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const daysAgo = Math.round((today.getTime() - completedDate.getTime()) / 86400000);
+
+  if (daysAgo === 0) return "Today";
+  if (daysAgo === 1) return "Yesterday";
+
+  return "Earlier this week";
+}
+
 function normalizeCreatedAt(value: unknown) {
   if (typeof value === "string" && !Number.isNaN(new Date(value).getTime())) {
     return value;
@@ -333,7 +365,10 @@ export default function Page() {
               ...task,
               priority: normalizePriority(task.priority) ?? "Low",
               createdMonth: normalizeCreatedMonth(task.createdMonth),
+              addedAt: normalizeCreatedAt(task.addedAt),
+              completedAtExact: normalizeCreatedAt(task.completedAtExact),
               completedMonth: normalizeCompletedMonth(task.completedMonth),
+              group: task.completedAtExact ? getCompletionGroup(task.completedAtExact) : task.group,
             })),
           );
         }
@@ -454,6 +489,7 @@ export default function Page() {
     if (!task) return;
 
     setTaskList((previous) => previous.filter((item) => item.id !== id));
+    const completedAtExact = new Date().toISOString();
     setCompletedList((previous) => [
       {
         id: Date.now(),
@@ -461,12 +497,14 @@ export default function Page() {
         category: task.category ?? "Work",
         priority: task.priority ?? "Low",
         added: "Added just now",
+        addedAt: normalizeCreatedAt(task.createdAt),
         createdMonth: normalizeCreatedMonth(task.createdMonth),
         createdAt: normalizeCreatedAt(task.createdAt),
         completedAt: "Today, just now",
+        completedAtExact,
         completedMonth: currentMonthKey(),
         elapsed: "Completed just now",
-        group: "Today",
+        group: getCompletionGroup(completedAtExact),
       },
       ...previous,
     ]);
@@ -547,7 +585,9 @@ export default function Page() {
           category: task.category ?? "Work",
           priority: task.priority ?? "Low",
           added: "Restored",
+          addedAt: new Date().toISOString(),
           completedAt,
+          completedAtExact: task.completedAt,
           elapsed: "Restored",
           group: "Earlier this week",
         },
@@ -1413,9 +1453,24 @@ export default function Page() {
                     You closed {analytics.completedToday} {analytics.completedToday === 1 ? "task" : "tasks"} today.
                   </p>
                 </div>
-                <div className="flex items-end gap-2">
+                <div className="relative top-1 flex items-baseline gap-1.5">
                   <div className="text-[30px] font-semibold tracking-[-0.03em]">{analytics.completionRate}%</div>
-                  <div className="pb-1 text-[11px] text-[#c2c5e2]">completion rate</div>
+                  <div className="text-[11px] text-[#c2c5e2]">completion rate</div>
+                </div>
+                <div className="flex items-center gap-2" aria-label={`Completion rate ${focusProgress}% out of 100%`}>
+                  <div
+                    className="h-2 min-w-0 flex-1 overflow-hidden rounded-full bg-[#0d1730]"
+                    role="progressbar"
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    aria-valuenow={focusProgress}
+                  >
+                    <div
+                      className="h-full rounded-full bg-[#6cf8bb] transition-[width] duration-500"
+                      style={{ width: `${focusProgress}%` }}
+                    />
+                  </div>
+                  <span className="shrink-0 text-[11px] font-semibold text-[#6cf8bb]">100%</span>
                 </div>
               </div>
             </div>
@@ -1538,19 +1593,13 @@ export default function Page() {
                             </div>
                           </div>
                           <div className="mt-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t border-[#e6e8ea] pt-2 text-[11px] text-[#77767e]">
-                            <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
-                              <span className="flex items-center gap-1">
-                                <CalendarDays className="h-[13px] w-[13px]" />
-                                {item.added}
-                              </span>
-                              <span className="flex items-center gap-1 text-[#006c49]">
-                                <CheckCheck className="h-[13px] w-[13px]" />
-                                {item.completedAt}
-                              </span>
-                            </div>
-                            <span className="flex items-center gap-1 text-[10px] font-medium text-[#006c49]">
-                              <TimerReset className="h-[12px] w-[12px]" />
-                              {item.elapsed}
+                            <span className="flex min-w-0 items-center gap-1">
+                              <CalendarDays className="h-[13px] w-[13px]" />
+                              {formatExactDateTime(item.addedAt, item.added)}
+                            </span>
+                            <span className="flex items-center gap-1 text-[#006c49]">
+                              <CheckCheck className="h-[13px] w-[13px]" />
+                              {formatExactDateTime(item.completedAtExact, item.completedAt)}
                             </span>
                           </div>
                         </article>
