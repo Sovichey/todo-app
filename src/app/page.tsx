@@ -1157,25 +1157,61 @@ export default function Page() {
                       <label htmlFor="new-task-deadline" className="mb-1 block text-[11px] font-semibold text-[#46464d]">
                         Deadline <span className="font-normal text-[#77767e]">(optional)</span>
                       </label>
-                      <input
-                        id="new-task-deadline"
-                        className="w-full rounded-lg bg-[#f2f4f6] px-3 py-2.5 text-[12px] text-[#191c1e] focus:outline-none focus:ring-2 focus:ring-[#6cf8bb]"
-                        type="date"
-                        value={newTaskDeadline}
-                        onChange={(event) => setNewTaskDeadline(event.target.value)}
-                      />
+                      <div className="relative">
+                        <input
+                          id="new-task-deadline"
+                          className="task-date-time-input w-full rounded-lg bg-[#f2f4f6] px-3 py-2.5 pr-9 text-[12px] text-[#191c1e] focus:outline-none focus:ring-2 focus:ring-[#6cf8bb]"
+                          type="date"
+                          value={newTaskDeadline}
+                          onPointerDown={(event) => {
+                            event.preventDefault();
+                            event.stopPropagation();
+                            if (document.activeElement === event.currentTarget) {
+                              event.currentTarget.blur();
+                            } else {
+                              event.currentTarget.showPicker?.();
+                            }
+                          }}
+                          onChange={(event) => setNewTaskDeadline(event.target.value)}
+                        />
+                        <label
+                          htmlFor="new-task-deadline"
+                          className="task-date-time-icon pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[#46464d]"
+                          aria-label="Choose deadline date"
+                        >
+                          <CalendarDays className="h-4 w-4" />
+                        </label>
+                      </div>
                     </div>
                     <div>
                       <label htmlFor="new-task-deadline-time" className="mb-1 block text-[11px] font-semibold text-[#46464d]">
                         Time <span className="font-normal text-[#77767e]">(optional)</span>
                       </label>
-                      <input
-                        id="new-task-deadline-time"
-                        className="w-full rounded-lg bg-[#f2f4f6] px-3 py-2.5 text-[12px] text-[#191c1e] focus:outline-none focus:ring-2 focus:ring-[#6cf8bb]"
-                        type="time"
-                        value={newTaskDeadlineTime}
-                        onChange={(event) => setNewTaskDeadlineTime(event.target.value)}
-                      />
+                      <div className="relative">
+                        <input
+                          id="new-task-deadline-time"
+                          className="task-date-time-input w-full rounded-lg bg-[#f2f4f6] px-3 py-2.5 pr-9 text-[12px] text-[#191c1e] focus:outline-none focus:ring-2 focus:ring-[#6cf8bb]"
+                          type="time"
+                          value={newTaskDeadlineTime}
+                          onPointerDown={(event) => {
+                            event.preventDefault();
+                            event.stopPropagation();
+                            if (document.activeElement === event.currentTarget) {
+                              event.currentTarget.blur();
+                            } else {
+                              event.currentTarget.showPicker?.();
+                            }
+                          }}
+                          onChange={(event) => setNewTaskDeadlineTime(event.target.value)}
+                        />
+                        <label
+                          htmlFor="new-task-deadline-time"
+                          className="task-date-time-icon pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[#46464d]"
+                          aria-label="Choose deadline time"
+                        >
+                          <Clock3 className="h-4 w-4" />
+                        </label>
+                      </div>
                     </div>
                     <div>
                       <label htmlFor="new-task-type" className="mb-1 block text-[11px] font-semibold text-[#46464d]">
