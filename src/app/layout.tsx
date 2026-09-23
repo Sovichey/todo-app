@@ -13,8 +13,13 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "FocusPulse",
+  title: "TverTask",
   description: "Todo task management dashboard",
+  icons: {
+    icon: "/LogoTverTask.png",
+    shortcut: "/LogoTverTask.png",
+    apple: "/LogoTverTask.png",
+  },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

@@ -407,7 +407,7 @@ export default function Page() {
           );
         }
       } catch (error) {
-        console.error("Unable to restore saved FocusPulse activity.", error);
+        console.error("Unable to restore saved TverTask activity.", error);
       }
     }
 
@@ -429,7 +429,7 @@ export default function Page() {
         }),
       );
     } catch (error) {
-      console.error("Unable to save FocusPulse activity.", error);
+      console.error("Unable to save TverTask activity.", error);
     }
   }, [activeTab, completedList, deletedList, isHydrated, showDeletedTasks, taskList]);
 
@@ -853,22 +853,14 @@ export default function Page() {
         <div className="mx-auto flex h-16 max-w-[480px] items-center justify-between px-5">
           <div className="flex items-center gap-3">
             <Image
-              alt="FocusPulse App Logo"
-              className="h-8 w-auto object-contain"
-              src="/focuspulse-logo.svg"
+              alt="TverTask App Logo"
+              className="h-8 w-8 rounded-full object-cover"
+              src="/LogoTverTask.png"
               width={32}
               height={32}
             />
             <h1 className="text-[18px] font-semibold tracking-[-0.01em] text-[#191c1e]">
-              {activeTab === "new-task"
-                ? "New Task"
-                : activeTab === "done"
-                  ? showDeletedTasks
-                    ? "Deleted Tasks"
-                    : "Done"
-                  : showDeletedTasks
-                    ? "Deleted Tasks"
-                    : "Analytics"}
+              TverTask
             </h1>
           </div>
           <div className="flex items-center gap-2">
