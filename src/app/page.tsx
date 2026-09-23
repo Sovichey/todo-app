@@ -490,6 +490,7 @@ export default function Page() {
       monthlyCompletionCounts,
     };
   }, [analyticsHalf, analyticsYear, completedList, taskList]);
+  const focusProgress = analytics.completionRate;
 
   return (
     <div className="min-h-screen bg-[#f7f9fb] text-[#191c1e]">
@@ -528,7 +529,7 @@ export default function Page() {
                     {remaining} {remaining === 1 ? "task" : "tasks"} remaining today
                   </div>
                   <div className="text-[11px] font-medium tracking-[0.02em] text-[#46464d]">
-                    82% on track · High focus flow
+                    {focusProgress}% on track · Live focus flow
                   </div>
                 </div>
               </div>
@@ -543,12 +544,12 @@ export default function Page() {
                     strokeWidth="3"
                     fill="none"
                     strokeDasharray="88"
-                    strokeDashoffset="16"
+                    strokeDashoffset={88 - (88 * focusProgress) / 100}
                     strokeLinecap="round"
                     className="text-[#006c49]"
                   />
                 </svg>
-                <span className="absolute text-[10px] font-semibold text-[#191c1e]">82%</span>
+                <span className="absolute text-[10px] font-semibold text-[#191c1e]">{focusProgress}%</span>
               </div>
             </div>
 
@@ -676,12 +677,22 @@ export default function Page() {
               <div className="mt-3 flex items-center gap-2 rounded-lg bg-[#f2f4f6] px-3 py-2">
                 <Search className="h-[18px] w-[18px] text-[#77767e]" />
                 <input
-                  className="w-full bg-transparent text-[14px] text-[#191c1e] placeholder:text-[#77767e] focus:outline-none"
+                  className="min-w-0 flex-1 bg-transparent text-[14px] text-[#191c1e] placeholder:text-[#77767e] focus:outline-none"
                   placeholder="Search tasks, priorities, tags..."
                   type="text"
                   value={newTaskSearch}
                   onChange={(event) => setNewTaskSearch(event.target.value)}
                 />
+                {newTaskSearch && (
+                  <button
+                    type="button"
+                    aria-label="Clear task search"
+                    onClick={() => setNewTaskSearch("")}
+                    className="rounded-full p-1 text-[#77767e] hover:bg-[#e6e8ea] hover:text-[#191c1e]"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                )}
               </div>
               <div className="filter-scroll mt-3 flex gap-2 overflow-x-auto pb-1">
                 {filters.map((filter) => (
@@ -705,11 +716,21 @@ export default function Page() {
             {filteredTasks.length === 0 && activeTab === "new-task" ? (
               <div className="flex flex-col items-center justify-center rounded-xl bg-white p-8 text-center shadow-sm">
                 <div className="mb-3 flex h-14 w-14 items-center justify-center rounded-full bg-[#6cf8bb] text-[#006c49]">
-                  <CheckCircle2 className="h-[32px] w-[32px]" />
+                  {newTaskSearch.trim() || activeFilter !== "All" ? (
+                    <FolderSearch className="h-[30px] w-[30px]" />
+                  ) : (
+                    <CheckCircle2 className="h-[32px] w-[32px]" />
+                  )}
                 </div>
-                <h3 className="text-[18px] font-semibold text-[#191c1e]">You are all caught up!</h3>
+                <h3 className="text-[18px] font-semibold text-[#191c1e]">
+                  {newTaskSearch.trim() || activeFilter !== "All"
+                    ? "No matching tasks found"
+                    : "You are all caught up!"}
+                </h3>
                 <p className="mt-1 max-w-[260px] text-[14px] text-[#46464d]">
-                  All focus tasks have been achieved. Enjoy your momentum or plan ahead.
+                  {newTaskSearch.trim() || activeFilter !== "All"
+                    ? "Try a different search term or choose another filter."
+                    : "All focus tasks have been achieved. Enjoy your momentum or plan ahead."}
                 </p>
               </div>
             ) : activeTab !== "analytics" ? (
