@@ -211,9 +211,16 @@ function formatDeadlineTime(value?: string) {
 }
 
 function getDeadlineDate(dateValue: string, timeValue?: string) {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(dateValue)) return null;
+  let normalizedDate = dateValue;
+  if (dateValue === "Today" || dateValue === "Tomorrow" || dateValue === "Yesterday") {
+    const relativeDate = new Date();
+    const dayOffset = dateValue === "Tomorrow" ? 1 : dateValue === "Yesterday" ? -1 : 0;
+    relativeDate.setDate(relativeDate.getDate() + dayOffset);
+    normalizedDate = getLocalDateKey(relativeDate);
+  }
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(normalizedDate)) return null;
 
-  const deadline = new Date(`${dateValue}T${timeValue || "23:59"}:00`);
+  const deadline = new Date(`${normalizedDate}T${timeValue || "23:59"}:00`);
   if (Number.isNaN(deadline.getTime())) return null;
 
   // A midnight deadline marks the end of the selected date.
@@ -334,6 +341,8 @@ export default function Page() {
   const [selectedDeletedIds, setSelectedDeletedIds] = useState<number[]>([]);
   const [selectedCalendarDay, setSelectedCalendarDay] = useState<string | null>(null);
   const [currentTime, setCurrentTime] = useState(() => new Date());
+  const [taskCalendarMonth, setTaskCalendarMonth] = useState(() => new Date());
+  const [isTaskCalendarOpen, setIsTaskCalendarOpen] = useState(false);
   const taskMenuRef = useRef<HTMLDivElement | null>(null);
   const filterScrollRef = useRef<HTMLDivElement | null>(null);
   const notificationRef = useRef<HTMLDivElement | null>(null);
@@ -458,17 +467,27 @@ export default function Page() {
   const filteredTasks = useMemo(() => {
     const lowerQuery = newTaskSearch.trim().toLowerCase();
 
-    return taskList.filter((task) => {
-      const matchesFilter =
-        activeFilter === "All" ||
-        task.category === activeFilter;
-      const searchableTask = [task.title, task.category, task.priority, task.date, formatDeadline(task.date)]
-        .filter(Boolean)
-        .join(" ")
-        .toLowerCase();
-      const matchesSearch = !lowerQuery || searchableTask.includes(lowerQuery);
-      return matchesFilter && matchesSearch;
-    });
+    return taskList
+      .filter((task) => {
+        const matchesFilter =
+          activeFilter === "All" ||
+          task.category === activeFilter;
+        const searchableTask = [task.title, task.category, task.priority, task.date, formatDeadline(task.date)]
+          .filter(Boolean)
+          .join(" ")
+          .toLowerCase();
+        const matchesSearch = !lowerQuery || searchableTask.includes(lowerQuery);
+        return matchesFilter && matchesSearch;
+      })
+      .sort((firstTask, secondTask) => {
+        const firstDeadline = firstTask.date ? getDeadlineDate(firstTask.date, firstTask.deadlineTime)?.getTime() ?? null : null;
+        const secondDeadline = secondTask.date ? getDeadlineDate(secondTask.date, secondTask.deadlineTime)?.getTime() ?? null : null;
+
+        if (firstDeadline === null && secondDeadline === null) return 0;
+        if (firstDeadline === null) return 1;
+        if (secondDeadline === null) return -1;
+        return firstDeadline - secondDeadline;
+      });
   }, [activeFilter, newTaskSearch, taskList]);
 
   const groupedCompleted = useMemo(() => {
@@ -787,6 +806,32 @@ export default function Page() {
     ? currentMonthCalendar.days.find((day) => day?.key === selectedCalendarDay)?.taskTitles ?? []
     : [];
   const focusProgress = analytics.completionRate;
+  const taskCalendar = useMemo(() => {
+    const year = taskCalendarMonth.getFullYear();
+    const month = taskCalendarMonth.getMonth();
+    const monthKey = `${year}-${String(month + 1).padStart(2, "0")}`;
+    const firstDayOffset = (new Date(year, month, 1).getDay() + 6) % 7;
+    const daysInMonth = new Date(year, month + 1, 0).getDate();
+    const tasksByDate = taskList.reduce<Record<string, number>>((counts, task) => {
+      if (task.date.startsWith(monthKey)) {
+        counts[task.date] = (counts[task.date] ?? 0) + 1;
+      }
+      return counts;
+    }, {});
+
+    return {
+      label: taskCalendarMonth.toLocaleDateString("en-US", { month: "long", year: "numeric" }),
+      days: [
+        ...Array.from({ length: firstDayOffset }, () => null),
+        ...Array.from({ length: daysInMonth }, (_, index) => {
+          const day = index + 1;
+          const date = new Date(year, month, day);
+          const key = getLocalDateKey(date);
+          return { day, key, taskCount: tasksByDate[key] ?? 0 };
+        }),
+      ],
+    };
+  }, [taskCalendarMonth, taskList]);
   const moveFilters = (direction: "left" | "right") => {
     filterScrollRef.current?.scrollBy({
       left: direction === "left" ? -180 : 180,
@@ -1170,6 +1215,82 @@ export default function Page() {
                   >
                     <X className="h-4 w-4" />
                   </button>
+                )}
+              </div>
+              <div className="mt-3 rounded-lg border border-[#e6e8ea] bg-white p-3">
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] font-semibold text-[#46464d]">
+                    {remaining} {remaining === 1 ? "task" : "tasks"}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setIsTaskCalendarOpen((open) => !open)}
+                    aria-expanded={isTaskCalendarOpen}
+                    className="flex items-center gap-1 text-[#006c49] hover:text-[#005236]"
+                  >
+                    <CalendarDays className="h-3.5 w-3.5" />
+                    <span className="text-[11px] font-semibold">
+                      {isTaskCalendarOpen ? "Hide calendar" : "View calendar"}
+                    </span>
+                  </button>
+                </div>
+                {isTaskCalendarOpen && (
+                  <>
+                    <div className="mt-3 flex items-center justify-center gap-3">
+                  <button
+                    type="button"
+                    aria-label="Previous month"
+                    onClick={() =>
+                      setTaskCalendarMonth((month) => new Date(month.getFullYear(), month.getMonth() - 1, 1))
+                    }
+                    className="rounded p-1 text-[#46464d] hover:bg-[#e6e8ea]"
+                  >
+                    <ChevronLeft className="h-4 w-4" />
+                  </button>
+                  <span className="min-w-32 text-center text-[12px] font-semibold text-[#191c1e]">
+                    {taskCalendar.label}
+                  </span>
+                  <button
+                    type="button"
+                    aria-label="Next month"
+                    onClick={() =>
+                      setTaskCalendarMonth((month) => new Date(month.getFullYear(), month.getMonth() + 1, 1))
+                    }
+                    className="rounded p-1 text-[#46464d] hover:bg-[#e6e8ea]"
+                  >
+                    <ChevronRight className="h-4 w-4" />
+                  </button>
+                    </div>
+                    <div className="mt-3 grid grid-cols-7 gap-1.5 text-center">
+                  {["M", "T", "W", "T", "F", "S", "S"].map((day, index) => (
+                    <span key={`${day}-${index}`} className="text-[9px] font-medium text-[#77767e]">
+                      {day}
+                    </span>
+                  ))}
+                  {taskCalendar.days.map((day, index) =>
+                    day ? (
+                      <div
+                        key={day.key}
+                        className={[
+                          "flex min-h-9 flex-col items-center justify-center rounded-md text-[11px] font-medium",
+                          day.taskCount > 0 ? "bg-[#f2f4f6] text-[#46464d]" : "text-[#77767e]",
+                        ].join(" ")}
+                      >
+                        <span>{day.day}</span>
+                        {day.taskCount > 0 && (
+                          <span className="mt-0.5 flex h-1 gap-0.5" aria-label={`${day.taskCount} tasks`}>
+                            {Array.from({ length: Math.min(2, day.taskCount) }, (_, dotIndex) => (
+                              <span key={dotIndex} className="h-1.5 w-1.5 rounded-full bg-[#006c49]" />
+                            ))}
+                          </span>
+                        )}
+                      </div>
+                    ) : (
+                      <div key={`empty-${index}`} aria-hidden="true" />
+                    ),
+                  )}
+                    </div>
+                  </>
                 )}
               </div>
               <div className="mt-3 flex items-center gap-1">
