@@ -813,8 +813,16 @@ export default function Page() {
     const firstDayOffset = (new Date(year, month, 1).getDay() + 6) % 7;
     const daysInMonth = new Date(year, month + 1, 0).getDate();
     const tasksByDate = taskList.reduce<Record<string, number>>((counts, task) => {
-      if (task.date.startsWith(monthKey)) {
-        counts[task.date] = (counts[task.date] ?? 0) + 1;
+      let dateKey = task.date;
+      if (task.date === "Today" || task.date === "Tomorrow" || task.date === "Yesterday") {
+        const relativeDate = new Date(currentTime);
+        const dayOffset = task.date === "Tomorrow" ? 1 : task.date === "Yesterday" ? -1 : 0;
+        relativeDate.setDate(relativeDate.getDate() + dayOffset);
+        dateKey = getLocalDateKey(relativeDate);
+      }
+
+      if (dateKey.startsWith(monthKey)) {
+        counts[dateKey] = (counts[dateKey] ?? 0) + 1;
       }
       return counts;
     }, {});
@@ -831,7 +839,7 @@ export default function Page() {
         }),
       ],
     };
-  }, [taskCalendarMonth, taskList]);
+  }, [currentTime, taskCalendarMonth, taskList]);
   const moveFilters = (direction: "left" | "right") => {
     filterScrollRef.current?.scrollBy({
       left: direction === "left" ? -180 : 180,
@@ -1090,13 +1098,15 @@ export default function Page() {
                   Add new task
                 </button>
               ) : (
-                <form
-                  onSubmit={(event) => {
-                    event.preventDefault();
-                    handleAddTask();
-                  }}
-                  className="flex flex-col gap-3"
-                >
+                <div className="fixed inset-0 z-[70] flex items-center justify-center bg-[#080c21]/35 px-5">
+                  <div className="max-h-[calc(100vh-7rem)] w-full max-w-[440px] overflow-y-auto rounded-xl bg-white p-4 shadow-[0_16px_40px_rgba(25,28,30,0.2)]">
+                    <form
+                      onSubmit={(event) => {
+                        event.preventDefault();
+                        handleAddTask();
+                      }}
+                      className="flex flex-col gap-3"
+                    >
                   <div className="flex items-center justify-between">
                     <h2 className="text-[16px] font-semibold text-[#191c1e]">
                       {editingTaskId === null ? "Add new task" : "Edit task"}
@@ -1195,7 +1205,9 @@ export default function Page() {
                       {editingTaskId === null ? "Save task" : "Save changes"}
                     </button>
                   </div>
-                </form>
+                    </form>
+                  </div>
+                </div>
               )}
               <div className="mt-3 flex items-center gap-2 rounded-lg bg-[#f2f4f6] px-3 py-2">
                 <Search className="h-[18px] w-[18px] text-[#77767e]" />
@@ -1272,15 +1284,22 @@ export default function Page() {
                       <div
                         key={day.key}
                         className={[
-                          "flex min-h-9 flex-col items-center justify-center rounded-md text-[11px] font-medium",
+                          "flex min-h-9 flex-col items-center justify-center overflow-hidden rounded-md text-[11px] font-medium",
                           day.taskCount > 0 ? "bg-[#f2f4f6] text-[#46464d]" : "text-[#77767e]",
                         ].join(" ")}
                       >
                         <span>{day.day}</span>
                         {day.taskCount > 0 && (
-                          <span className="mt-0.5 flex h-1 gap-0.5" aria-label={`${day.taskCount} tasks`}>
-                            {Array.from({ length: Math.min(2, day.taskCount) }, (_, dotIndex) => (
-                              <span key={dotIndex} className="h-1.5 w-1.5 rounded-full bg-[#006c49]" />
+                          <span
+                            className="mt-0.5 flex max-w-8 flex-wrap justify-center gap-0.5"
+                            aria-label={`${day.taskCount} tasks`}
+                          >
+                            {Array.from({ length: day.taskCount }, (_, dotIndex) => (
+                              <span
+                                key={dotIndex}
+                                className="block shrink-0 rounded-full bg-[#006c49]"
+                                style={{ width: "6px", height: "6px", minWidth: "6px", minHeight: "6px" }}
+                              />
                             ))}
                           </span>
                         )}
