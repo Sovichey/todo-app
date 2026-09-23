@@ -10,6 +10,8 @@ import {
   CheckCircle2,
   Clock3,
   CirclePlus,
+  ChevronLeft,
+  ChevronRight,
   FolderSearch,
   Heart,
   History,
@@ -208,13 +210,13 @@ function normalizeCreatedMonth(value: unknown) {
   return typeof value === "string" && /^\d{4}-\d{2}$/.test(value) ? value : currentMonthKey();
 }
 
-function getRecentMonthKeys(count: number) {
-  const now = new Date();
-  return Array.from({ length: count }, (_, index) => {
-    const month = new Date(now.getFullYear(), now.getMonth() - (count - index - 1), 1);
-    const key = `${month.getFullYear()}-${String(month.getMonth() + 1).padStart(2, "0")}`;
+function getYearMonthKeys(year: number, half: "first" | "second") {
+  const startMonth = half === "first" ? 0 : 6;
+
+  return Array.from({ length: 6 }, (_, index) => {
+    const month = new Date(year, startMonth + index, 1);
     return {
-      key,
+      key: `${year}-${String(startMonth + index + 1).padStart(2, "0")}`,
       label: month.toLocaleDateString("en-US", { month: "short" }),
     };
   });
@@ -238,6 +240,10 @@ export default function Page() {
   const [completedList, setCompletedList] = useState<CompletedTask[]>(completedGroups);
   const [isHydrated, setIsHydrated] = useState(false);
   const taskMenuRef = useRef<HTMLDivElement | null>(null);
+  const [analyticsYear, setAnalyticsYear] = useState(new Date().getFullYear());
+  const [analyticsHalf, setAnalyticsHalf] = useState<"first" | "second">(
+    new Date().getMonth() < 6 ? "first" : "second",
+  );
 
   useEffect(() => {
     const savedActivity = window.localStorage.getItem(STORAGE_KEY);
@@ -459,7 +465,7 @@ export default function Page() {
       counts[task.category] = (counts[task.category] ?? 0) + 1;
       return counts;
     }, {});
-    const monthlyCompletionCounts = getRecentMonthKeys(6).map((month) => {
+    const monthlyCompletionCounts = getYearMonthKeys(analyticsYear, analyticsHalf).map((month) => {
       const completed = completedList.filter((task) => task.completedMonth === month.key).length;
       const total = taskList.filter((task) => task.createdMonth === month.key).length
         + completedList.filter((task) => task.createdMonth === month.key).length;
@@ -483,7 +489,7 @@ export default function Page() {
       maxCategoryCount: Math.max(1, ...Object.values(categoryCounts)),
       monthlyCompletionCounts,
     };
-  }, [completedList, taskList]);
+  }, [analyticsHalf, analyticsYear, completedList, taskList]);
 
   return (
     <div className="min-h-screen bg-[#f7f9fb] text-[#191c1e]">
@@ -872,7 +878,44 @@ export default function Page() {
                 <section className="rounded-xl bg-white p-4 shadow-sm">
                   <div className="flex items-center justify-between">
                     <h2 className="text-[16px] font-semibold text-[#191c1e]">Monthly completion rate</h2>
-                    <span className="text-[11px] text-[#77767e]">Last 6 months</span>
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        aria-label={`View ${analyticsYear - 1}`}
+                        onClick={() => setAnalyticsYear((year) => year - 1)}
+                        className="rounded-md p-1 text-[#46464d] hover:bg-[#f2f4f6]"
+                      >
+                        <ChevronLeft className="h-4 w-4" />
+                      </button>
+                      <span className="min-w-10 text-center text-[12px] font-semibold text-[#191c1e]">
+                        {analyticsYear}
+                      </span>
+                      <button
+                        type="button"
+                        aria-label={`View ${analyticsYear + 1}`}
+                        onClick={() => setAnalyticsYear((year) => year + 1)}
+                        className="rounded-md p-1 text-[#46464d] hover:bg-[#f2f4f6]"
+                      >
+                        <ChevronRight className="h-4 w-4" />
+                      </button>
+                    </div>
+                  </div>
+                  <div className="mt-3 flex rounded-lg bg-[#f2f4f6] p-1">
+                    {(["first", "second"] as const).map((half) => (
+                      <button
+                        key={half}
+                        type="button"
+                        onClick={() => setAnalyticsHalf(half)}
+                        className={[
+                          "flex-1 rounded-md px-2 py-1.5 text-[10px] font-semibold transition-colors",
+                          analyticsHalf === half
+                            ? "bg-white text-[#006c49] shadow-sm"
+                            : "text-[#77767e] hover:text-[#191c1e]",
+                        ].join(" ")}
+                      >
+                        {half === "first" ? "January - June" : "July - December"}
+                      </button>
+                    ))}
                   </div>
                   <div className="mt-5 grid grid-cols-6 items-end gap-2">
                     {analytics.monthlyCompletionCounts.map((month) => (
