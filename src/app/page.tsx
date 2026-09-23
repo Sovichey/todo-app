@@ -140,8 +140,8 @@ const completedGroups: CompletedTask[] = [
   },
 ];
 
-const filters = ["All", "Work", "Personal", "Urgent"] as const;
-const doneFilters = ["All", "Work", "Personal", "Urgent"] as const;
+const filters = ["All", "Work", "Personal", "People", "Strategy", "Audit", "Maintenance"] as const;
+const doneFilters = ["All", "Work", "Personal", "People", "Strategy", "Audit", "Maintenance"] as const;
 const STORAGE_KEY = "focuspulse-activity";
 
 function formatDeadline(value: string) {
@@ -274,7 +274,6 @@ export default function Page() {
     return taskList.filter((task) => {
       const matchesFilter =
         activeFilter === "All" ||
-        (activeFilter === "Urgent" && task.urgent) ||
         task.category === activeFilter;
       const searchableTask = [task.title, task.category, task.priority, task.date, formatDeadline(task.date)]
         .filter(Boolean)
@@ -297,7 +296,6 @@ export default function Page() {
     completedList.forEach((item) => {
       const matchesFilter =
         doneFilter === "All" ||
-        (doneFilter === "Urgent" && item.priority === "High") ||
         item.category === doneFilter;
       const searchableTask = [item.title, item.category, item.priority, item.added, item.completedAt]
         .filter(Boolean)
@@ -613,14 +611,14 @@ export default function Page() {
                   onChange={(event) => setNewTaskSearch(event.target.value)}
                 />
               </div>
-              <div className="mt-3 flex flex-wrap gap-2">
+              <div className="filter-scroll mt-3 flex gap-2 overflow-x-auto pb-1">
                 {filters.map((filter) => (
                   <button
                     key={filter}
                     type="button"
                     onClick={() => setActiveFilter(filter)}
                     className={[
-                      "rounded-full px-3 py-1.5 text-[11px] font-medium transition-all",
+                      "shrink-0 rounded-full px-3 py-1.5 text-[11px] font-medium transition-all",
                       activeFilter === filter
                         ? "bg-[#080c21] text-white shadow-sm"
                         : "bg-[#f2f4f6] text-[#46464d] hover:bg-[#eceef0]",
@@ -873,14 +871,14 @@ export default function Page() {
                   </button>
                 )}
               </div>
-              <div className="mt-3 flex flex-wrap gap-2">
+              <div className="filter-scroll mt-3 flex gap-2 overflow-x-auto pb-1">
                 {doneFilters.map((filter) => (
                   <button
                     key={filter}
                     type="button"
                     onClick={() => setDoneFilter(filter)}
                     className={[
-                      "rounded-full px-3 py-1.5 text-[11px] font-medium transition-all",
+                      "shrink-0 rounded-full px-3 py-1.5 text-[11px] font-medium transition-all",
                       doneFilter === filter
                         ? "bg-[#080c21] text-white shadow-sm"
                         : "bg-[#f2f4f6] text-[#46464d] hover:bg-[#eceef0]",
