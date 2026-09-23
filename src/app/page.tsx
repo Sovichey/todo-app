@@ -183,6 +183,14 @@ const completedGroups: CompletedTask[] = [
 
 const filters = ["All", "Work", "Personal", "People", "Strategy", "Audit", "Maintenance"] as const;
 const doneFilters = ["All", "Work", "Personal", "People", "Strategy", "Audit", "Maintenance"] as const;
+const categoryChartColors: Record<Category, string> = {
+  Work: "#080c21",
+  Personal: "#006c49",
+  People: "#6f73ff",
+  Strategy: "#46d6a0",
+  Audit: "#f0a35b",
+  Maintenance: "#c77dff",
+};
 const STORAGE_KEY = "focuspulse-activity";
 
 function formatDeadline(value: string) {
@@ -1540,24 +1548,63 @@ export default function Page() {
                     <h2 className="text-[16px] font-semibold text-[#191c1e]">Completed by category</h2>
                     <span className="text-[11px] text-[#77767e]">{completedList.length} total</span>
                   </div>
-                  <div className="mt-4 flex flex-col gap-3">
+                  <div className="mt-4 flex items-center gap-4">
                     {Object.entries(analytics.categoryCounts).length === 0 ? (
                       <p className="text-[13px] text-[#77767e]">Complete a task to start building your analytics.</p>
                     ) : (
-                      Object.entries(analytics.categoryCounts).map(([category, count]) => (
-                        <div key={category}>
-                          <div className="mb-1 flex items-center justify-between text-[11px] font-medium text-[#46464d]">
-                            <span>{category}</span>
-                            <span>{count}</span>
-                          </div>
-                          <div className="h-2 overflow-hidden rounded-full bg-[#f2f4f6]">
-                            <div
-                              className="h-full rounded-full bg-[#006c49] transition-all"
-                              style={{ width: `${(count / analytics.maxCategoryCount) * 100}%` }}
-                            />
+                      <>
+                        <div
+                          className="category-donut relative h-32 w-32 shrink-0 rounded-full"
+                          style={{
+                            background: `conic-gradient(${Object.entries(analytics.categoryCounts)
+                              .reduce<{ stops: string[]; offset: number }>(
+                                (result, [category, count]) => {
+                                  const start = result.offset;
+                                  const end = start + (count / completedList.length) * 100;
+                                  result.stops.push(`${categoryChartColors[category as Category]} ${start}% ${end}%`);
+                                  result.offset = end;
+                                  return result;
+                                },
+                                { stops: [], offset: 0 },
+                              )
+                              .stops.join(", ")})`,
+                          }}
+                          aria-label={`${completedList.length} completed tasks by category`}
+                        >
+                          <div className="absolute inset-4 flex flex-col items-center justify-center rounded-full bg-white text-center">
+                            <span className="text-[20px] font-semibold text-[#191c1e]">{completedList.length}</span>
+                            <span className="text-[10px] text-[#77767e]">Tasks</span>
                           </div>
                         </div>
-                      ))
+                        <div className="min-w-0 flex-1">
+                          {Object.entries(analytics.categoryCounts).map(([category, count]) => {
+                            const percentage = Math.round((count / completedList.length) * 100);
+                            const color = categoryChartColors[category as Category];
+
+                            return (
+                              <div key={category} className="mb-2 last:mb-0">
+                                <div className="flex items-center justify-between gap-2 text-[11px]">
+                                  <span className="flex min-w-0 items-center gap-1.5 font-medium text-[#46464d]">
+                                    <span
+                                      className="h-2 w-2 shrink-0 rounded-full"
+                                      style={{ backgroundColor: color }}
+                                      aria-hidden="true"
+                                    />
+                                    <span className="truncate">{category}</span>
+                                  </span>
+                                  <span className="shrink-0 text-[#46464d]">{percentage}%</span>
+                                </div>
+                                <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-[#f2f4f6]">
+                                  <div
+                                    className="h-full rounded-full transition-all"
+                                    style={{ width: `${percentage}%`, backgroundColor: color }}
+                                  />
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </>
                     )}
                   </div>
                 </section>
