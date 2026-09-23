@@ -77,112 +77,6 @@ type DeletedTask = {
   deletedAt: string;
 };
 
-const initialTasks: Task[] = [
-  {
-    id: 1,
-    title: "Finalize Q3 design sprint presentation",
-    category: "Work",
-    priority: "High",
-    date: "2026-09-21",
-    createdMonth: "2026-09",
-    createdAt: "2026-09-23T08:15:00",
-    urgent: true,
-  },
-  {
-    id: 2,
-    title: "Review backend API documentation",
-    category: "Work",
-    priority: "High",
-    date: "2026-09-22",
-    createdMonth: "2026-09",
-    createdAt: "2026-09-23T08:30:00",
-    urgent: true,
-  },
-  {
-    id: 3,
-    title: "Schedule team 1-on-1s for monthly sync",
-    category: "People",
-    priority: "Low",
-    date: "2026-09-25",
-    createdMonth: "2026-09",
-    createdAt: "2026-09-23T09:00:00",
-    urgent: false,
-  },
-  {
-    id: 4,
-    title: "Submit health insurance reimbursement claim",
-    category: "Personal",
-    priority: "Low",
-    date: "2026-09-28",
-    createdMonth: "2026-09",
-    createdAt: "2026-09-23T09:20:00",
-    urgent: false,
-  },
-];
-
-const completedGroups: CompletedTask[] = [
-  {
-    id: 11,
-    title: "Review quarterly design tokens and elevation states",
-    category: "Strategy",
-    priority: "High",
-    added: "Added Oct 20",
-    createdMonth: currentMonthKey(),
-    completedAt: "Today, 11:15 AM",
-    completedMonth: currentMonthKey(),
-    elapsed: "Completed in 2 days",
-    group: "Today",
-  },
-  {
-    id: 12,
-    title: "Ship analytics sparkline micro-interactions",
-    category: "Audit",
-    priority: "Low",
-    added: "Added Oct 19",
-    createdMonth: currentMonthKey(),
-    completedAt: "Yesterday, 4:45 PM",
-    completedMonth: currentMonthKey(),
-    elapsed: "Completed in 1 day",
-    group: "Yesterday",
-  },
-  {
-    id: 13,
-    title: "Prepare product specification for team sync",
-    category: "Strategy",
-    priority: "High",
-    added: "Added Oct 16",
-    createdMonth: currentMonthKey(),
-    completedAt: "Yesterday, 1:10 PM",
-    completedMonth: currentMonthKey(),
-    elapsed: "Completed in 4 days",
-    group: "Yesterday",
-  },
-  {
-    id: 14,
-    title: "Audit dark surface accessibility contrast ratios",
-    category: "Audit",
-    priority: "Low",
-    added: "Added Oct 13",
-    createdMonth: currentMonthKey(),
-    completedAt: "Mon, 3:20 PM",
-    completedMonth: currentMonthKey(),
-    elapsed: "Completed in 6 days",
-    group: "Earlier this week",
-  },
-  {
-    id: 15,
-    title: "Clean up unreferenced SVG vector assets",
-    category: "Maintenance",
-    priority: "Low",
-    added: "Added Oct 14",
-    createdMonth: currentMonthKey(),
-    completedAt: "Mon, 5:12 PM",
-    completedMonth: currentMonthKey(),
-    elapsed: "Completed in 3 days",
-    group: "Earlier this week",
-  },
-];
-
 const filters = ["All", "Work", "Personal", "People", "Strategy", "Audit", "Maintenance"] as const;
 const doneFilters = ["All", "Work", "Personal", "People", "Strategy", "Audit", "Maintenance"] as const;
 const categoryChartColors: Record<Category, string> = {
@@ -344,8 +238,8 @@ export default function Page() {
   const [doneFilter, setDoneFilter] = useState<(typeof doneFilters)[number]>("All");
   const [newTaskSearch, setNewTaskSearch] = useState("");
   const [doneSearch, setDoneSearch] = useState("");
-  const [taskList, setTaskList] = useState<Task[]>(initialTasks);
-  const [completedList, setCompletedList] = useState<CompletedTask[]>(completedGroups);
+  const [taskList, setTaskList] = useState<Task[]>([]);
+  const [completedList, setCompletedList] = useState<CompletedTask[]>([]);
   const [deletedList, setDeletedList] = useState<DeletedTask[]>([]);
   const [isHydrated, setIsHydrated] = useState(false);
   const [showDeletedTasks, setShowDeletedTasks] = useState(false);
@@ -1180,8 +1074,15 @@ export default function Page() {
           </div>
         )}
         {doneActionConfirm && (
-          <div className="modal-backdrop fixed inset-0 z-[80] flex items-center justify-center bg-[#080c21]/35 px-5">
-            <div className="w-full max-w-[320px] rounded-xl bg-white p-5 shadow-[0_16px_40px_rgba(25,28,30,0.2)]">
+          <div
+            className="modal-backdrop fixed inset-0 z-[80] flex items-center justify-center bg-[#080c21]/35 px-5"
+            onClick={() => setDoneActionConfirm(null)}
+            role="presentation"
+          >
+            <div
+              className="w-full max-w-[320px] rounded-xl bg-white p-5 shadow-[0_16px_40px_rgba(25,28,30,0.2)]"
+              onClick={(event) => event.stopPropagation()}
+            >
               <p className="text-[15px] font-semibold text-[#191c1e]">
                 {doneActionConfirm.action === "restore" ? "Restore this task?" : "Delete this task permanently?"}
               </p>
