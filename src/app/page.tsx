@@ -60,6 +60,18 @@ type CompletedTask = {
   group: "Today" | "Yesterday" | "Earlier this week";
 };
 
+type DeletedTask = {
+  id: number;
+  title: string;
+  category?: Category;
+  priority?: Priority;
+  date?: string;
+  deadlineTime?: string;
+  urgent?: boolean;
+  completedAt?: string;
+  deletedAt: string;
+};
+
 const initialTasks: Task[] = [
   {
     id: 1,
@@ -267,7 +279,12 @@ export default function Page() {
   const [doneSearch, setDoneSearch] = useState("");
   const [taskList, setTaskList] = useState<Task[]>(initialTasks);
   const [completedList, setCompletedList] = useState<CompletedTask[]>(completedGroups);
+  const [deletedList, setDeletedList] = useState<DeletedTask[]>([]);
   const [isHydrated, setIsHydrated] = useState(false);
+  const [showDeletedTasks, setShowDeletedTasks] = useState(false);
+  const [isDeleteAllConfirmOpen, setIsDeleteAllConfirmOpen] = useState(false);
+  const [selectedDeletedIds, setSelectedDeletedIds] = useState<number[]>([]);
+  const [currentTime, setCurrentTime] = useState(() => new Date());
   const taskMenuRef = useRef<HTMLDivElement | null>(null);
   const filterScrollRef = useRef<HTMLDivElement | null>(null);
   const notificationRef = useRef<HTMLDivElement | null>(null);
@@ -284,13 +301,18 @@ export default function Page() {
       try {
         const parsedActivity = JSON.parse(savedActivity) as {
           activeTab?: "new-task" | "done" | "analytics";
+          showDeletedTasks?: boolean;
           taskList?: Task[];
           completedList?: CompletedTask[];
+          deletedList?: DeletedTask[];
         };
 
         // Restore persisted client state after hydration.
         // eslint-disable-next-line react-hooks/set-state-in-effect
         if (parsedActivity.activeTab) setActiveTab(parsedActivity.activeTab);
+        if (typeof parsedActivity.showDeletedTasks === "boolean") {
+          setShowDeletedTasks(parsedActivity.showDeletedTasks);
+        }
         if (Array.isArray(parsedActivity.taskList)) {
           setTaskList(
             parsedActivity.taskList.map((task) => {
@@ -309,11 +331,18 @@ export default function Page() {
           setCompletedList(
             parsedActivity.completedList.map((task) => ({
               ...task,
-              createdMonth: task.createdMonth ?? currentMonthKey(),
               priority: normalizePriority(task.priority) ?? "Low",
               createdMonth: normalizeCreatedMonth(task.createdMonth),
               completedMonth: normalizeCompletedMonth(task.completedMonth),
             })),
+          );
+        }
+        if (Array.isArray(parsedActivity.deletedList)) {
+          setDeletedList(
+            parsedActivity.deletedList.filter((task) => {
+              const deletedAt = new Date(task.deletedAt).getTime();
+              return !Number.isNaN(deletedAt) && Date.now() - deletedAt < 30 * 86400000;
+            }),
           );
         }
       } catch (error) {
@@ -332,14 +361,21 @@ export default function Page() {
         STORAGE_KEY,
         JSON.stringify({
           activeTab,
+          showDeletedTasks,
           taskList,
           completedList,
+          deletedList,
         }),
       );
     } catch (error) {
       console.error("Unable to save FocusPulse activity.", error);
     }
-  }, [activeTab, completedList, isHydrated, taskList]);
+  }, [activeTab, completedList, deletedList, isHydrated, showDeletedTasks, taskList]);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setCurrentTime(new Date()), 60000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   useEffect(() => {
     if (openTaskMenuId === null) return;
@@ -458,7 +494,81 @@ export default function Page() {
   };
 
   const handleDelete = (id: number) => {
+    const task = completedList.find((item) => item.id === id);
+    if (!task) return;
+
     setCompletedList((previous) => previous.filter((item) => item.id !== id));
+    setDeletedList((previous) => [
+      {
+        id: Date.now(),
+        title: task.title,
+        category: task.category,
+        priority: task.priority,
+        completedAt: task.completedAt ?? "Restored",
+        deletedAt: new Date().toISOString(),
+      },
+      ...previous,
+    ]);
+  };
+
+  const handleDeleteActive = (id: number) => {
+    const task = taskList.find((item) => item.id === id);
+    if (!task) return;
+
+    setTaskList((previous) => previous.filter((item) => item.id !== id));
+    setDeletedList((previous) => [
+      {
+        id: Date.now(),
+        title: task.title,
+        category: task.category,
+        priority: task.priority,
+        date: task.date,
+        deadlineTime: task.deadlineTime,
+        urgent: task.urgent,
+        deletedAt: new Date().toISOString(),
+      },
+      ...previous,
+    ]);
+    setOpenTaskMenuId(null);
+  };
+
+  const handleRestoreDeleted = (id: number) => {
+    const task = deletedList.find((item) => item.id === id);
+    if (!task) return;
+
+    setDeletedList((previous) => previous.filter((item) => item.id !== id));
+    setSelectedDeletedIds((previous) => previous.filter((selectedId) => selectedId !== id));
+    if (task.completedAt) {
+      const completedAt = task.completedAt;
+      setCompletedList((previous) => [
+        {
+          id: Date.now(),
+          title: task.title,
+          category: task.category ?? "Work",
+          priority: task.priority ?? "Low",
+          added: "Restored",
+          completedAt,
+          elapsed: "Restored",
+          group: "Earlier this week",
+        },
+        ...previous,
+      ]);
+    } else {
+      setTaskList((previous) => [
+        {
+          id: Date.now(),
+          title: task.title,
+          category: task.category,
+          priority: task.priority,
+          date: task.date ?? "",
+          deadlineTime: task.deadlineTime,
+          urgent: task.urgent ?? false,
+          createdMonth: currentMonthKey(),
+          createdAt: new Date().toISOString(),
+        },
+        ...previous,
+      ]);
+    }
   };
 
   const resetTaskForm = () => {
@@ -510,16 +620,40 @@ export default function Page() {
   };
 
   const remaining = taskList.length;
-  const overdueTasks = useMemo(() => {
-    const now = new Date();
+  const retainedDeletedList = useMemo(
+    () => deletedList.filter((task) => currentTime.getTime() - new Date(task.deletedAt).getTime() < 30 * 86400000),
+    [currentTime, deletedList],
+  );
+  const selectedDeletedCount = selectedDeletedIds.filter((id) =>
+    retainedDeletedList.some((task) => task.id === id),
+  ).length;
+  const allDeletedSelected =
+    retainedDeletedList.length > 0 && selectedDeletedCount === retainedDeletedList.length;
+  const toggleAllDeletedTasks = () => {
+    setSelectedDeletedIds(allDeletedSelected ? [] : retainedDeletedList.map((task) => task.id));
+    setIsDeleteAllConfirmOpen(false);
+  };
 
+  const closeDeletedTasks = () => {
+    setShowDeletedTasks(false);
+    setSelectedDeletedIds([]);
+    setIsDeleteAllConfirmOpen(false);
+  };
+
+  const toggleDeletedTask = (id: number) => {
+    setSelectedDeletedIds((previous) =>
+      previous.includes(id) ? previous.filter((selectedId) => selectedId !== id) : [...previous, id],
+    );
+    setIsDeleteAllConfirmOpen(false);
+  };
+  const overdueTasks = useMemo(() => {
     return taskList.filter((task) => {
       if (!task.date || !/^\d{4}-\d{2}-\d{2}$/.test(task.date)) return false;
 
       const deadline = new Date(`${task.date}T${task.deadlineTime || "23:59"}:00`);
-      return !Number.isNaN(deadline.getTime()) && deadline.getTime() < now.getTime();
+      return !Number.isNaN(deadline.getTime()) && deadline.getTime() < currentTime.getTime();
     });
-  }, [taskList]);
+  }, [currentTime, taskList]);
   const analytics = useMemo(() => {
     const totalTrackedTasks = taskList.length + completedList.length;
     const categoryCounts = completedList.reduce<Record<string, number>>((counts, task) => {
@@ -572,7 +706,15 @@ export default function Page() {
               height={32}
             />
             <h1 className="text-[18px] font-semibold tracking-[-0.01em] text-[#191c1e]">
-              {activeTab === "new-task" ? "New Task" : activeTab === "done" ? "Done" : "Analytics"}
+              {activeTab === "new-task"
+                ? "New Task"
+                : activeTab === "done"
+                  ? showDeletedTasks
+                    ? "Deleted Tasks"
+                    : "Done"
+                  : showDeletedTasks
+                    ? "Deleted Tasks"
+                    : "Analytics"}
             </h1>
           </div>
           <div className="flex items-center gap-2">
@@ -627,6 +769,131 @@ export default function Page() {
       </header>
 
       <main className="mx-auto flex min-h-screen w-full max-w-[480px] flex-col bg-[#f7f9fb] px-5 pb-32 pt-20">
+        {showDeletedTasks && (activeTab === "done" || activeTab === "analytics") && (
+          <div className="fixed inset-0 z-[60] overflow-y-auto bg-[#f7f9fb] px-4 pb-28 pt-4">
+            <div className="mx-auto flex w-full max-w-[480px] flex-col gap-3">
+              <button
+                type="button"
+                onClick={closeDeletedTasks}
+                className="flex w-fit items-center gap-1 rounded-md px-1.5 py-1 text-[12px] font-semibold text-[#46464d] hover:bg-[#eceef0]"
+              >
+                <ChevronLeft className="h-3.5 w-3.5" />
+                Back to {activeTab === "analytics" ? "Analytics" : "Done"}
+              </button>
+              <div className="rounded-xl bg-white p-4 shadow-sm">
+                <div className="flex items-center justify-between">
+                  <div className="min-w-0">
+                    <h2 className="text-[18px] font-semibold text-[#191c1e]">Recently deleted</h2>
+                    <p className="mt-1 max-w-[180px] text-[11px] leading-relaxed text-[#77767e]">
+                      Tasks are permanently deleted after 30 days.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={toggleAllDeletedTasks}
+                    disabled={retainedDeletedList.length === 0}
+                    className="inline-flex shrink-0 items-center gap-1 rounded-md border border-[#d8dce0] px-2 py-1.5 text-[10px] font-semibold text-[#46464d] hover:bg-[#f2f4f6] disabled:cursor-not-allowed disabled:opacity-40"
+                  >
+                    {allDeletedSelected ? "Unselect all" : "Select all"}
+                  </button>
+                </div>
+                {retainedDeletedList.length === 0 ? (
+                  <p className="mt-5 text-center text-[12px] text-[#77767e]">No recently deleted tasks.</p>
+                ) : (
+                  <div className="mt-4 flex flex-col gap-2">
+                    {retainedDeletedList.map((task) => {
+                      const daysLeft = Math.max(
+                        0,
+                        30 - Math.ceil((currentTime.getTime() - new Date(task.deletedAt).getTime()) / 86400000),
+                      );
+                      return (
+                        <div key={task.id} className="flex items-center gap-2 rounded-lg bg-[#f2f4f6] p-2.5">
+                          <button
+                            type="button"
+                            role="checkbox"
+                            aria-label={`Select ${task.title}`}
+                            aria-checked={selectedDeletedIds.includes(task.id)}
+                            onClick={() => toggleDeletedTask(task.id)}
+                            className={[
+                              "flex h-5 w-5 shrink-0 items-center justify-center rounded-full border transition-colors",
+                              selectedDeletedIds.includes(task.id)
+                                ? "border-[#006c49] bg-[#006c49] text-white"
+                                : "border-[#c7cbd0] bg-white text-transparent hover:border-[#006c49] hover:bg-[#6cf8bb]/30",
+                            ].join(" ")}
+                          >
+                            <Check className="h-3 w-3" />
+                          </button>
+                          <div className="min-w-0 flex-1">
+                            <p className="break-words text-[12px] font-semibold leading-snug text-[#191c1e]">{task.title}</p>
+                            <p className="mt-1 text-[9px] text-[#ba1a1a]">
+                              Permanently deleted in {daysLeft} day{daysLeft === 1 ? "" : "s"}
+                            </p>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => handleRestoreDeleted(task.id)}
+                            className="ml-auto shrink-0 rounded-md bg-[#006c49] px-2.5 py-1.5 text-[10px] font-semibold text-white hover:bg-[#005236]"
+                          >
+                            Restore
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            </div>
+            {selectedDeletedCount > 0 && (
+              <div className="fixed bottom-4 left-4 right-4 z-[70] mx-auto flex w-auto max-w-[448px] items-center justify-between gap-3 rounded-xl border border-[#e6e8ea] bg-white/95 p-3 shadow-[0_10px_28px_rgba(25,28,30,0.16)] backdrop-blur">
+                <span className="text-[11px] font-semibold text-[#191c1e]">
+                  {selectedDeletedCount} selected
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setIsDeleteAllConfirmOpen(true)}
+                  className="inline-flex items-center gap-1 rounded-md bg-[#ba1a1a] px-3 py-2 text-[10px] font-semibold text-white hover:bg-[#9b1515]"
+                >
+                  <Trash2 className="h-3 w-3" />
+                  Delete selected
+                </button>
+              </div>
+            )}
+            {isDeleteAllConfirmOpen && selectedDeletedCount > 0 && (
+              <div className="fixed inset-0 z-[80] flex items-center justify-center bg-[#080c21]/35 px-5">
+                <div className="w-full max-w-[340px] rounded-xl bg-white p-5 shadow-[0_16px_40px_rgba(25,28,30,0.2)]">
+                  <p className="text-[15px] font-semibold text-[#191c1e]">
+                    Are you sure you want to delete {selectedDeletedCount} task
+                    {selectedDeletedCount === 1 ? "" : "s"}?
+                  </p>
+                  <p className="mt-2 text-[12px] leading-relaxed text-[#77767e]">
+                    This action permanently removes the selected tasks and cannot be undone.
+                  </p>
+                  <div className="mt-5 flex justify-end gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setIsDeleteAllConfirmOpen(false)}
+                      className="rounded-md px-3 py-2 text-[11px] font-semibold text-[#46464d] hover:bg-[#eceef0]"
+                    >
+                      No
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const selectedIds = new Set(selectedDeletedIds);
+                        setDeletedList((previous) => previous.filter((task) => !selectedIds.has(task.id)));
+                        setSelectedDeletedIds([]);
+                        setIsDeleteAllConfirmOpen(false);
+                      }}
+                      className="rounded-md bg-[#ba1a1a] px-3 py-2 text-[11px] font-semibold text-white hover:bg-[#9b1515]"
+                    >
+                      Yes, delete selected
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
         {activeTab !== "done" ? (
           <div className="flex flex-col gap-5">
             <div className={activeTab === "analytics" ? "hidden" : "flex items-center justify-between rounded-xl bg-[#f2f4f6] px-4 py-3 shadow-sm"}>
@@ -909,10 +1176,7 @@ export default function Page() {
                                 </button>
                                 <button
                                   type="button"
-                                  onClick={() => {
-                                    setTaskList((previous) => previous.filter((item) => item.id !== task.id));
-                                    setOpenTaskMenuId(null);
-                                  }}
+                                  onClick={() => handleDeleteActive(task.id)}
                                   className="flex h-9 w-full items-center gap-2 whitespace-nowrap px-3 text-left text-[12px] font-medium text-[#ba1a1a] hover:bg-[#ffdad6]/40"
                                 >
                                   <Trash2 className="h-3.5 w-3.5" />
@@ -1086,6 +1350,20 @@ export default function Page() {
                     ))}
                   </div>
                 </section>
+
+                <button
+                  type="button"
+                  onClick={() => setShowDeletedTasks(true)}
+                  className="flex items-center justify-between rounded-xl bg-white p-4 text-left shadow-sm transition-colors hover:bg-[#fbfcfd]"
+                >
+                  <span>
+                    <span className="block text-[16px] font-semibold text-[#191c1e]">Recently deleted</span>
+                    <span className="mt-1 block text-[11px] text-[#77767e]">
+                      {retainedDeletedList.length} task{retainedDeletedList.length === 1 ? "" : "s"} · Deleted for 30 days
+                    </span>
+                  </span>
+                  <ChevronRight className="h-5 w-5 text-[#46464d]" />
+                </button>
 
                 <section className="rounded-xl bg-gradient-to-r from-[#6cf8bb]/20 via-white to-white p-4 shadow-sm">
                   <div className="flex items-start gap-3">
@@ -1299,7 +1577,10 @@ export default function Page() {
           <div className="pointer-events-auto flex h-16 items-center justify-around rounded-full bg-white/90 px-4 shadow-[0_12px_32px_-6px_rgba(30,34,56,0.12),0_4px_12px_-2px_rgba(30,34,56,0.04)] backdrop-blur-xl">
             <button
               type="button"
-              onClick={() => setActiveTab("new-task")}
+              onClick={() => {
+                closeDeletedTasks();
+                setActiveTab("new-task");
+              }}
               className={[
                 "flex min-h-[44px] min-w-[44px] flex-col items-center justify-center py-1 transition-colors",
                 activeTab === "new-task" ? "font-semibold text-[#006c49]" : "text-[#46464d]",
@@ -1310,7 +1591,10 @@ export default function Page() {
             </button>
             <button
               type="button"
-              onClick={() => setActiveTab("done")}
+              onClick={() => {
+                closeDeletedTasks();
+                setActiveTab("done");
+              }}
               className={[
                 "flex min-h-[44px] min-w-[44px] flex-col items-center justify-center py-1 transition-colors",
                 activeTab === "done" ? "font-semibold text-[#006c49]" : "text-[#46464d]",
@@ -1321,7 +1605,10 @@ export default function Page() {
             </button>
             <button
               type="button"
-              onClick={() => setActiveTab("analytics")}
+              onClick={() => {
+                closeDeletedTasks();
+                setActiveTab("analytics");
+              }}
               className={[
                 "flex min-h-[44px] min-w-[44px] flex-col items-center justify-center py-1 transition-colors",
                 activeTab === "analytics" ? "font-semibold text-[#006c49]" : "text-[#46464d]",
