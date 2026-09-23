@@ -1133,9 +1133,11 @@ export default function Page() {
                 {filteredTasks.map((task) => (
                   <div
                     key={task.id}
-                    className="relative overflow-visible rounded-xl bg-white p-4 shadow-sm transition-all duration-300 hover:shadow-md"
+                    className="relative overflow-visible rounded-xl p-4 shadow-sm transition-all duration-300 hover:shadow-md"
+                    style={{
+                      background: `linear-gradient(to right, ${task.priority === "High" ? "#ba1a1a" : "#006c49"} 0 6px, #ffffff 6px 100%)`,
+                    }}
                   >
-                    <div className="absolute inset-y-0 left-0 w-1 bg-[#006c49]" />
                     <div className="flex items-start gap-3">
                       <button
                         type="button"
@@ -1195,7 +1197,12 @@ export default function Page() {
                     <div className="mt-3 flex flex-wrap items-center justify-between gap-2 pl-9">
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="inline-flex items-center gap-1 rounded-full bg-[#eceef0] px-2 py-1 text-[10px] font-semibold text-[#46464d]">
-                          <span className="h-1.5 w-1.5 rounded-full bg-[#006c49]" />
+                          <span
+                            className={[
+                              "h-1.5 w-1.5 rounded-full",
+                              task.priority === "High" ? "bg-[#ba1a1a]" : "bg-[#006c49]",
+                            ].join(" ")}
+                          />
                           {task.priority ? `${task.priority} Priority` : "No priority"}
                         </span>
                         {task.category && (
