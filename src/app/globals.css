@@ -62,10 +62,6 @@ input {
   cursor: grabbing;
 }
 
-.task-date-time-input::-webkit-calendar-picker-indicator {
-  opacity: 0;
-}
-
 .app-dark {
   color-scheme: dark;
 }
@@ -288,10 +284,6 @@ input {
 
 .app-dark .notification-item {
   background-color: #4b2931;
-}
-
-.app-dark .task-date-time-icon {
-  color: #cbd3ed;
 }
 
 .app-dark .destructive-delete-button {
