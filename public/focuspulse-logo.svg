@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-labelledby="title">
+  <title>FocusPulse</title>
+  <rect width="64" height="64" rx="18" fill="#080c21"/>
+  <path d="M17 34c0-10 8-18 18-18 5 0 9 2 12 5l-6 6a9 9 0 0 0-6-2c-5 0-9 4-9 9s4 9 9 9c3 0 5-1 7-3l6 6c-3 3-8 5-13 5-10 0-18-8-18-17Z" fill="#6cf8bb"/>
+  <path d="M38 20h9v9h-9z" fill="#fff"/>
+</svg>

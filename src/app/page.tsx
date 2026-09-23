@@ -23,10 +23,12 @@ import {
   TrendingUp,
   Undo2,
   Users,
+  X,
 } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import Image from "next/image";
+import { useEffect, useMemo, useRef, useState } from "react";
 
-type Priority = "High" | "Low" | "P2" | "P3";
+type Priority = "High" | "Low";
 type Category = "Work" | "Personal" | "People" | "Strategy" | "Audit" | "Maintenance";
 
 type Task = {
@@ -90,7 +92,7 @@ const completedGroups: CompletedTask[] = [
     id: 11,
     title: "Review quarterly design tokens and elevation states",
     category: "Strategy",
-    priority: "P2",
+    priority: "High",
     added: "Added Oct 20",
     completedAt: "Today, 11:15 AM",
     elapsed: "Completed in 2 days",
@@ -100,7 +102,7 @@ const completedGroups: CompletedTask[] = [
     id: 12,
     title: "Ship analytics sparkline micro-interactions",
     category: "Audit",
-    priority: "P3",
+    priority: "Low",
     added: "Added Oct 19",
     completedAt: "Yesterday, 4:45 PM",
     elapsed: "Completed in 1 day",
@@ -110,7 +112,7 @@ const completedGroups: CompletedTask[] = [
     id: 13,
     title: "Prepare product specification for team sync",
     category: "Strategy",
-    priority: "P2",
+    priority: "High",
     added: "Added Oct 16",
     completedAt: "Yesterday, 1:10 PM",
     elapsed: "Completed in 4 days",
@@ -120,7 +122,7 @@ const completedGroups: CompletedTask[] = [
     id: 14,
     title: "Audit dark surface accessibility contrast ratios",
     category: "Audit",
-    priority: "P3",
+    priority: "Low",
     added: "Added Oct 13",
     completedAt: "Mon, 3:20 PM",
     elapsed: "Completed in 6 days",
@@ -130,7 +132,7 @@ const completedGroups: CompletedTask[] = [
     id: 15,
     title: "Clean up unreferenced SVG vector assets",
     category: "Maintenance",
-    priority: "P3",
+    priority: "Low",
     added: "Added Oct 14",
     completedAt: "Mon, 5:12 PM",
     elapsed: "Completed in 3 days",
@@ -169,6 +171,12 @@ function formatDeadlineTime(value?: string) {
   return `${displayHour}:${String(minutes).padStart(2, "0")} ${period}`;
 }
 
+function normalizePriority(value: unknown): Priority | undefined {
+  if (value === "High" || value === "P2") return "High";
+  if (value === "Low" || value === "P3") return "Low";
+  return undefined;
+}
+
 export default function Page() {
   const [activeTab, setActiveTab] = useState<"new-task" | "done" | "analytics">("new-task");
   const [isAddFormOpen, setIsAddFormOpen] = useState(false);
@@ -186,6 +194,7 @@ export default function Page() {
   const [taskList, setTaskList] = useState<Task[]>(initialTasks);
   const [completedList, setCompletedList] = useState<CompletedTask[]>(completedGroups);
   const [isHydrated, setIsHydrated] = useState(false);
+  const taskMenuRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     const savedActivity = window.localStorage.getItem(STORAGE_KEY);
@@ -198,9 +207,29 @@ export default function Page() {
           completedList?: CompletedTask[];
         };
 
+        // Restore persisted client state after hydration.
+        // eslint-disable-next-line react-hooks/set-state-in-effect
         if (parsedActivity.activeTab) setActiveTab(parsedActivity.activeTab);
-        if (Array.isArray(parsedActivity.taskList)) setTaskList(parsedActivity.taskList);
-        if (Array.isArray(parsedActivity.completedList)) setCompletedList(parsedActivity.completedList);
+        if (Array.isArray(parsedActivity.taskList)) {
+          setTaskList(
+            parsedActivity.taskList.map((task) => {
+              const priority = normalizePriority(task.priority);
+              return {
+                ...task,
+                priority,
+                urgent: task.urgent || priority === "High",
+              };
+            }),
+          );
+        }
+        if (Array.isArray(parsedActivity.completedList)) {
+          setCompletedList(
+            parsedActivity.completedList.map((task) => ({
+              ...task,
+              priority: normalizePriority(task.priority) ?? "Low",
+            })),
+          );
+        }
       } catch (error) {
         console.error("Unable to restore saved FocusPulse activity.", error);
       }
@@ -226,13 +255,32 @@ export default function Page() {
     }
   }, [activeTab, completedList, isHydrated, taskList]);
 
+  useEffect(() => {
+    if (openTaskMenuId === null) return;
+
+    const handlePointerDown = (event: PointerEvent) => {
+      if (taskMenuRef.current && !taskMenuRef.current.contains(event.target as Node)) {
+        setOpenTaskMenuId(null);
+      }
+    };
+
+    document.addEventListener("pointerdown", handlePointerDown);
+    return () => document.removeEventListener("pointerdown", handlePointerDown);
+  }, [openTaskMenuId]);
+
   const filteredTasks = useMemo(() => {
+    const lowerQuery = newTaskSearch.trim().toLowerCase();
+
     return taskList.filter((task) => {
       const matchesFilter =
         activeFilter === "All" ||
         (activeFilter === "Urgent" && task.urgent) ||
         task.category === activeFilter;
-      const matchesSearch = task.title.toLowerCase().includes(newTaskSearch.toLowerCase());
+      const searchableTask = [task.title, task.category, task.priority, task.date, formatDeadline(task.date)]
+        .filter(Boolean)
+        .join(" ")
+        .toLowerCase();
+      const matchesSearch = !lowerQuery || searchableTask.includes(lowerQuery);
       return matchesFilter && matchesSearch;
     });
   }, [activeFilter, newTaskSearch, taskList]);
@@ -249,9 +297,13 @@ export default function Page() {
     completedList.forEach((item) => {
       const matchesFilter =
         doneFilter === "All" ||
-        (doneFilter === "Urgent" && (item.priority === "High" || item.priority === "P2")) ||
+        (doneFilter === "Urgent" && item.priority === "High") ||
         item.category === doneFilter;
-      const matchesSearch = !lowerQuery || item.title.toLowerCase().includes(lowerQuery);
+      const searchableTask = [item.title, item.category, item.priority, item.added, item.completedAt]
+        .filter(Boolean)
+        .join(" ")
+        .toLowerCase();
+      const matchesSearch = !lowerQuery || searchableTask.includes(lowerQuery);
 
       if (matchesFilter && matchesSearch) {
         const group = groups.find((entry) => entry.label === item.group);
@@ -297,7 +349,7 @@ export default function Page() {
         priority: task.priority,
         date: "Today",
         deadlineTime: undefined,
-        urgent: task.priority === "P2" || task.priority === "High",
+        urgent: task.priority === "High",
       },
       ...previous,
     ]);
@@ -374,10 +426,12 @@ export default function Page() {
       <header className="fixed inset-x-0 top-0 z-50 border-b border-black/5 bg-[#f7f9fb]/80 backdrop-blur-xl">
         <div className="mx-auto flex h-16 max-w-[480px] items-center justify-between px-5">
           <div className="flex items-center gap-3">
-            <img
+            <Image
               alt="FocusPulse App Logo"
               className="h-8 w-auto object-contain"
-              src="https://lh3.googleusercontent.com/aida/AEtjO1UJ7K-m5n_XXSZJr77T1__YpBwB_Ai7qd581-CCNp1QXHpQ65kndRIT5W5qcFerT_QdyOKbCPFSUJuOoB-Pfc9FsBltp5mqr2oBws1llTeBipxb9eIuonfc2CMTa7RGoVtp0yqvbz_b7e4dxr_KcPSkxIEDUJyovaSjKKQfokpXUp8GItktsTT_64kY7XiN8H0bfGVbkR2mdd50dB2JoOGTDFDLZ3wRGBP_KkcSN49BVEplvqplyVfEvjY"
+              src="/focuspulse-logo.svg"
+              width={32}
+              height={32}
             />
             <h1 className="text-[18px] font-semibold tracking-[-0.01em] text-[#191c1e]">
               {activeTab === "new-task" ? "New Task" : activeTab === "done" ? "Done" : "Analytics"}
@@ -529,8 +583,6 @@ export default function Page() {
                         <option value="">Choose priority</option>
                         <option value="High">High</option>
                         <option value="Low">Low</option>
-                        <option value="P2">P2</option>
-                        <option value="P3">P3</option>
                       </select>
                     </div>
                   </div>
@@ -612,7 +664,7 @@ export default function Page() {
                           <h2 className="text-[18px] font-semibold leading-tight tracking-[-0.01em] text-[#191c1e]">
                             {task.title}
                           </h2>
-                          <div className="relative shrink-0">
+                          <div ref={openTaskMenuId === task.id ? taskMenuRef : undefined} className="relative shrink-0">
                             <button
                               type="button"
                               aria-label={`Actions for ${task.title}`}
@@ -784,16 +836,18 @@ export default function Page() {
                     <Bolt className="h-[14px] w-[14px]" />
                     Weekly High
                   </span>
-                  <span className="text-[12px] font-medium text-[#dee1ff]">7 completed</span>
+                  <span className="text-[12px] font-medium text-[#dee1ff]">
+                    {completedList.length} completed
+                  </span>
                 </div>
                 <div>
                   <div className="text-[28px] font-semibold tracking-[-0.03em]">Momentum is strong</div>
                   <p className="mt-1 text-[13px] text-[#dee1ff]">
-                    You closed 3 high-value tasks this week with a 24% faster turnaround.
+                    You closed {analytics.completedToday} {analytics.completedToday === 1 ? "task" : "tasks"} today.
                   </p>
                 </div>
                 <div className="flex items-end gap-2">
-                  <div className="text-[30px] font-semibold tracking-[-0.03em]">92%</div>
+                  <div className="text-[30px] font-semibold tracking-[-0.03em]">{analytics.completionRate}%</div>
                   <div className="pb-1 text-[11px] text-[#c2c5e2]">completion rate</div>
                 </div>
               </div>
@@ -809,8 +863,13 @@ export default function Page() {
                   placeholder="Search completed tasks..."
                 />
                 {doneSearch && (
-                  <button type="button" onClick={() => setDoneSearch("")} className="text-[18px] text-[#77767e]">
-                    close
+                  <button
+                    type="button"
+                    aria-label="Clear completed task search"
+                    onClick={() => setDoneSearch("")}
+                    className="rounded-full p-1 text-[#77767e] hover:bg-[#e6e8ea] hover:text-[#191c1e]"
+                  >
+                    <X className="h-4 w-4" />
                   </button>
                 )}
               </div>
