@@ -1028,7 +1028,7 @@ export default function Page() {
               </div>
             )}
             {isDeleteAllConfirmOpen && selectedDeletedCount > 0 && (
-              <div className="fixed inset-0 z-[80] flex items-center justify-center bg-[#080c21]/35 px-5">
+              <div className="modal-backdrop fixed inset-0 z-[80] flex items-center justify-center bg-[#080c21]/35 px-5">
                 <div className="w-full max-w-[340px] rounded-xl bg-white p-5 shadow-[0_16px_40px_rgba(25,28,30,0.2)]">
                   <p className="text-[15px] font-semibold text-[#191c1e]">
                     Are you sure you want to delete {selectedDeletedCount} task
@@ -1120,7 +1120,7 @@ export default function Page() {
                   Add new task
                 </button>
               ) : (
-                <div className="fixed inset-0 z-[70] flex items-center justify-center bg-[#080c21]/35 px-5">
+                <div className="modal-backdrop fixed inset-0 z-[70] flex items-center justify-center bg-[#080c21]/35 px-5">
                   <div className="max-h-[calc(100vh-7rem)] w-full max-w-[440px] overflow-y-auto rounded-xl bg-white p-4 shadow-[0_16px_40px_rgba(25,28,30,0.2)]">
                     <form
                       onSubmit={(event) => {

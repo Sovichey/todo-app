@@ -286,6 +286,10 @@ input {
   background-color: #4b2931;
 }
 
+.app-dark .modal-backdrop {
+  background-color: rgb(8 12 33 / 65%);
+}
+
 .app-dark .destructive-delete-button {
   background-color: #4b2931;
   color: #ff8585;
