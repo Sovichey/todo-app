@@ -2,6 +2,7 @@
 
 import {
   BarChart3,
+  Bell,
   Bolt,
   BriefcaseBusiness,
   CalendarDays,
@@ -40,6 +41,7 @@ type Task = {
   priority?: Priority;
   date: string;
   createdMonth?: string;
+  createdAt?: string;
   deadlineTime?: string;
   urgent: boolean;
 };
@@ -51,6 +53,7 @@ type CompletedTask = {
   priority: Priority;
   added: string;
   createdMonth?: string;
+  createdAt?: string;
   completedAt: string;
   completedMonth?: string;
   elapsed: string;
@@ -65,6 +68,7 @@ const initialTasks: Task[] = [
     priority: "High",
     date: "2026-09-21",
     createdMonth: "2026-09",
+    createdAt: "2026-09-23T08:15:00",
     urgent: true,
   },
   {
@@ -74,6 +78,7 @@ const initialTasks: Task[] = [
     priority: "High",
     date: "2026-09-22",
     createdMonth: "2026-09",
+    createdAt: "2026-09-23T08:30:00",
     urgent: true,
   },
   {
@@ -83,6 +88,7 @@ const initialTasks: Task[] = [
     priority: "Low",
     date: "2026-09-25",
     createdMonth: "2026-09",
+    createdAt: "2026-09-23T09:00:00",
     urgent: false,
   },
   {
@@ -92,6 +98,7 @@ const initialTasks: Task[] = [
     priority: "Low",
     date: "2026-09-28",
     createdMonth: "2026-09",
+    createdAt: "2026-09-23T09:20:00",
     urgent: false,
   },
 ];
@@ -210,6 +217,28 @@ function normalizeCreatedMonth(value: unknown) {
   return typeof value === "string" && /^\d{4}-\d{2}$/.test(value) ? value : currentMonthKey();
 }
 
+function formatCreatedAt(value?: string) {
+  const createdAt = value ? new Date(value) : new Date();
+  if (Number.isNaN(createdAt.getTime())) return formatCreatedAt();
+
+  return `Added ${createdAt.toLocaleDateString("en-US", {
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+  })} at ${createdAt.toLocaleTimeString("en-US", {
+    hour: "numeric",
+    minute: "2-digit",
+  })}`;
+}
+
+function normalizeCreatedAt(value: unknown) {
+  if (typeof value === "string" && !Number.isNaN(new Date(value).getTime())) {
+    return value;
+  }
+
+  return new Date().toISOString();
+}
+
 function getYearMonthKeys(year: number, half: "first" | "second") {
   const startMonth = half === "first" ? 0 : 6;
 
@@ -240,6 +269,9 @@ export default function Page() {
   const [completedList, setCompletedList] = useState<CompletedTask[]>(completedGroups);
   const [isHydrated, setIsHydrated] = useState(false);
   const taskMenuRef = useRef<HTMLDivElement | null>(null);
+  const filterScrollRef = useRef<HTMLDivElement | null>(null);
+  const notificationRef = useRef<HTMLDivElement | null>(null);
+  const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
   const [analyticsYear, setAnalyticsYear] = useState(new Date().getFullYear());
   const [analyticsHalf, setAnalyticsHalf] = useState<"first" | "second">(
     new Date().getMonth() < 6 ? "first" : "second",
@@ -266,6 +298,7 @@ export default function Page() {
               return {
                 ...task,
                 createdMonth: normalizeCreatedMonth(task.createdMonth),
+                createdAt: normalizeCreatedAt(task.createdAt),
                 priority,
                 urgent: task.urgent || priority === "High",
               };
@@ -320,6 +353,19 @@ export default function Page() {
     document.addEventListener("pointerdown", handlePointerDown);
     return () => document.removeEventListener("pointerdown", handlePointerDown);
   }, [openTaskMenuId]);
+
+  useEffect(() => {
+    if (!isNotificationsOpen) return;
+
+    const handlePointerDown = (event: PointerEvent) => {
+      if (notificationRef.current && !notificationRef.current.contains(event.target as Node)) {
+        setIsNotificationsOpen(false);
+      }
+    };
+
+    document.addEventListener("pointerdown", handlePointerDown);
+    return () => document.removeEventListener("pointerdown", handlePointerDown);
+  }, [isNotificationsOpen]);
 
   const filteredTasks = useMemo(() => {
     const lowerQuery = newTaskSearch.trim().toLowerCase();
@@ -380,6 +426,7 @@ export default function Page() {
         priority: task.priority ?? "Low",
         added: "Added just now",
         createdMonth: normalizeCreatedMonth(task.createdMonth),
+        createdAt: normalizeCreatedAt(task.createdAt),
         completedAt: "Today, just now",
         completedMonth: currentMonthKey(),
         elapsed: "Completed just now",
@@ -401,6 +448,7 @@ export default function Page() {
         category: task.category,
         priority: task.priority,
         createdMonth: normalizeCreatedMonth(task.createdMonth),
+        createdAt: normalizeCreatedAt(task.createdAt),
         date: "Today",
         deadlineTime: undefined,
         urgent: task.priority === "High",
@@ -446,6 +494,9 @@ export default function Page() {
       createdMonth: editingTaskId === null
         ? currentMonthKey()
         : normalizeCreatedMonth(taskList.find((task) => task.id === editingTaskId)?.createdMonth),
+      createdAt: editingTaskId === null
+        ? new Date().toISOString()
+        : normalizeCreatedAt(taskList.find((task) => task.id === editingTaskId)?.createdAt),
       deadlineTime: newTaskDeadlineTime || undefined,
       urgent: newTaskPriority === "High",
     };
@@ -459,6 +510,16 @@ export default function Page() {
   };
 
   const remaining = taskList.length;
+  const overdueTasks = useMemo(() => {
+    const now = new Date();
+
+    return taskList.filter((task) => {
+      if (!task.date || !/^\d{4}-\d{2}-\d{2}$/.test(task.date)) return false;
+
+      const deadline = new Date(`${task.date}T${task.deadlineTime || "23:59"}:00`);
+      return !Number.isNaN(deadline.getTime()) && deadline.getTime() < now.getTime();
+    });
+  }, [taskList]);
   const analytics = useMemo(() => {
     const totalTrackedTasks = taskList.length + completedList.length;
     const categoryCounts = completedList.reduce<Record<string, number>>((counts, task) => {
@@ -491,6 +552,12 @@ export default function Page() {
     };
   }, [analyticsHalf, analyticsYear, completedList, taskList]);
   const focusProgress = analytics.completionRate;
+  const moveFilters = (direction: "left" | "right") => {
+    filterScrollRef.current?.scrollBy({
+      left: direction === "left" ? -180 : 180,
+      behavior: "smooth",
+    });
+  };
 
   return (
     <div className="min-h-screen bg-[#f7f9fb] text-[#191c1e]">
@@ -508,11 +575,54 @@ export default function Page() {
               {activeTab === "new-task" ? "New Task" : activeTab === "done" ? "Done" : "Analytics"}
             </h1>
           </div>
-          <img
-            alt="Profile"
-            className="h-8 w-8 rounded-full object-cover"
-            src="https://lh3.googleusercontent.com/aida-public/AB6AXuCDUu135-gaUPcnCYtr-F2Tj_TJJvU3YNjIvX2UspT-4gYftZDi2psvIgHsvOYQDTjn2G-w_H3H8cMJCGFYFOdJPs-j_eIQPpyPx_JUMXvww6MguvnMhTfDi0mM-Tgh1wZJ1aR34tWbavn9P-uyV29VEa_j464Qy0-MxI2sHrBX7iypYwObt3v1XsWl96Oa0oovcUkIzRHCAGZ0kQwbizNUVmJwf6-AM6n-PBX8EVX0pws3xJoc82qk"
-          />
+          <div className="flex items-center gap-2">
+            <div ref={notificationRef} className="relative">
+              <button
+                type="button"
+                aria-label={`Notifications${overdueTasks.length ? `, ${overdueTasks.length} overdue` : ""}`}
+                aria-expanded={isNotificationsOpen}
+                onClick={() => setIsNotificationsOpen((open) => !open)}
+                className="relative rounded-full p-2 text-[#46464d] transition-colors hover:bg-[#eceef0] hover:text-[#191c1e]"
+              >
+                <Bell className="h-[19px] w-[19px]" />
+                {overdueTasks.length > 0 && (
+                  <span className="absolute right-0.5 top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#ba1a1a] px-1 text-[9px] font-bold text-white">
+                    {overdueTasks.length > 9 ? "9+" : overdueTasks.length}
+                  </span>
+                )}
+              </button>
+              {isNotificationsOpen && (
+                <div className="absolute right-0 top-11 z-40 w-64 rounded-xl border border-[#e6e8ea] bg-white p-3 shadow-[0_10px_24px_rgba(25,28,30,0.14)]">
+                  <div className="flex items-center justify-between">
+                    <h2 className="text-[13px] font-semibold text-[#191c1e]">Notifications</h2>
+                    <span className="text-[10px] font-medium text-[#ba1a1a]">
+                      {overdueTasks.length} overdue
+                    </span>
+                  </div>
+                  {overdueTasks.length === 0 ? (
+                    <p className="mt-3 text-[12px] text-[#77767e]">You have no missed deadlines.</p>
+                  ) : (
+                    <div className="mt-2 flex max-h-56 flex-col gap-2 overflow-y-auto">
+                      {overdueTasks.map((task) => (
+                        <div key={task.id} className="rounded-lg bg-[#ffdad6]/40 p-2">
+                          <p className="text-[12px] font-semibold leading-tight text-[#191c1e]">{task.title}</p>
+                          <p className="mt-1 text-[10px] text-[#ba1a1a]">
+                            Missed deadline: {formatDeadline(task.date)}
+                            {task.deadlineTime ? ` at ${formatDeadlineTime(task.deadlineTime)}` : ""}
+                          </p>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+            <img
+              alt="Profile"
+              className="h-8 w-8 rounded-full object-cover"
+              src="https://lh3.googleusercontent.com/aida-public/AB6AXuCDUu135-gaUPcnCYtr-F2Tj_TJJvU3YNjIvX2UspT-4gYftZDi2psvIgHsvOYQDTjn2G-w_H3H8cMJCGFYFOdJPs-j_eIQPpyPx_JUMXvww6MguvnMhTfDi0mM-Tgh1wZJ1aR34tWbavn9P-uyV29VEa_j464Qy0-MxI2sHrBX7iypYwObt3v1XsWl96Oa0oovcUkIzRHCAGZ0kQwbizNUVmJwf6-AM6n-PBX8EVX0pws3xJoc82qk"
+            />
+          </div>
         </div>
       </header>
 
@@ -694,22 +804,40 @@ export default function Page() {
                   </button>
                 )}
               </div>
-              <div className="filter-scroll mt-3 flex gap-2 overflow-x-auto pb-1">
-                {filters.map((filter) => (
-                  <button
-                    key={filter}
-                    type="button"
-                    onClick={() => setActiveFilter(filter)}
-                    className={[
-                      "shrink-0 rounded-full px-3 py-1.5 text-[11px] font-medium transition-all",
-                      activeFilter === filter
-                        ? "bg-[#080c21] text-white shadow-sm"
-                        : "bg-[#f2f4f6] text-[#46464d] hover:bg-[#eceef0]",
-                    ].join(" ")}
-                  >
-                    {filter}
-                  </button>
-                ))}
+              <div className="mt-3 flex items-center gap-1">
+                <button
+                  type="button"
+                  aria-label="Scroll task types left"
+                  onClick={() => moveFilters("left")}
+                  className="shrink-0 rounded-md p-1 text-[#46464d] hover:bg-[#f2f4f6]"
+                >
+                  <ChevronLeft className="h-4 w-4" />
+                </button>
+                <div ref={filterScrollRef} className="filter-scroll flex min-w-0 flex-1 gap-2 overflow-x-auto pb-1">
+                  {filters.map((filter) => (
+                    <button
+                      key={filter}
+                      type="button"
+                      onClick={() => setActiveFilter(filter)}
+                      className={[
+                        "shrink-0 rounded-full px-3 py-1.5 text-[11px] font-medium transition-all",
+                        activeFilter === filter
+                          ? "bg-[#080c21] text-white shadow-sm"
+                          : "bg-[#f2f4f6] text-[#46464d] hover:bg-[#eceef0]",
+                      ].join(" ")}
+                    >
+                      {filter}
+                    </button>
+                  ))}
+                </div>
+                <button
+                  type="button"
+                  aria-label="Scroll task types right"
+                  onClick={() => moveFilters("right")}
+                  className="shrink-0 rounded-md p-1 text-[#46464d] hover:bg-[#f2f4f6]"
+                >
+                  <ChevronRight className="h-4 w-4" />
+                </button>
               </div>
             </div>
 
@@ -796,7 +924,7 @@ export default function Page() {
                         </div>
                         <div className="mt-1 flex items-center gap-1 text-[#46464d]">
                           <History className="h-[14px] w-[14px] text-[#595d76]" />
-                          <span className="text-[12px]">Added recently</span>
+                          <span className="text-[12px]">{formatCreatedAt(task.createdAt)}</span>
                         </div>
                       </div>
                     </div>
@@ -811,9 +939,9 @@ export default function Page() {
                             {task.category === "Work" ? (
                               <BriefcaseBusiness className="h-[13px] w-[13px] text-[#006c49]" />
                             ) : task.category === "Personal" ? (
-                              <Heart className="h-[13px] w-[13px] text-[#595d76]" />
+                              <Heart className="h-[13px] w-[13px] text-[#006c49]" />
                             ) : (
-                              <Users className="h-[13px] w-[13px] text-[#595d76]" />
+                              <Users className="h-[13px] w-[13px] text-[#006c49]" />
                             )}
                             {task.category}
                           </span>
@@ -1027,22 +1155,40 @@ export default function Page() {
                   </button>
                 )}
               </div>
-              <div className="filter-scroll mt-3 flex gap-2 overflow-x-auto pb-1">
-                {doneFilters.map((filter) => (
-                  <button
-                    key={filter}
-                    type="button"
-                    onClick={() => setDoneFilter(filter)}
-                    className={[
-                      "shrink-0 rounded-full px-3 py-1.5 text-[11px] font-medium transition-all",
-                      doneFilter === filter
-                        ? "bg-[#080c21] text-white shadow-sm"
-                        : "bg-[#f2f4f6] text-[#46464d] hover:bg-[#eceef0]",
-                    ].join(" ")}
-                  >
-                    {filter}
-                  </button>
-                ))}
+              <div className="mt-3 flex items-center gap-1">
+                <button
+                  type="button"
+                  aria-label="Scroll completed task types left"
+                  onClick={() => moveFilters("left")}
+                  className="shrink-0 rounded-md p-1 text-[#46464d] hover:bg-[#f2f4f6]"
+                >
+                  <ChevronLeft className="h-4 w-4" />
+                </button>
+                <div ref={filterScrollRef} className="filter-scroll flex min-w-0 flex-1 gap-2 overflow-x-auto pb-1">
+                  {doneFilters.map((filter) => (
+                    <button
+                      key={filter}
+                      type="button"
+                      onClick={() => setDoneFilter(filter)}
+                      className={[
+                        "shrink-0 rounded-full px-3 py-1.5 text-[11px] font-medium transition-all",
+                        doneFilter === filter
+                          ? "bg-[#080c21] text-white shadow-sm"
+                          : "bg-[#f2f4f6] text-[#46464d] hover:bg-[#eceef0]",
+                      ].join(" ")}
+                    >
+                      {filter}
+                    </button>
+                  ))}
+                </div>
+                <button
+                  type="button"
+                  aria-label="Scroll completed task types right"
+                  onClick={() => moveFilters("right")}
+                  className="shrink-0 rounded-md p-1 text-[#46464d] hover:bg-[#f2f4f6]"
+                >
+                  <ChevronRight className="h-4 w-4" />
+                </button>
               </div>
             </div>
 
