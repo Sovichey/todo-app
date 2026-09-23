@@ -947,7 +947,7 @@ export default function Page() {
           const day = index + 1;
           const date = new Date(year, month, day);
           const key = getLocalDateKey(date);
-          return { day, key, taskCount: tasksByDate[key] ?? 0 };
+          return { day, key, taskCount: tasksByDate[key] ?? 0, isToday: key === getLocalDateKey(currentTime) };
         }),
       ],
     };
@@ -982,7 +982,7 @@ export default function Page() {
                 aria-label={`Notifications${overdueTasks.length ? `, ${overdueTasks.length} overdue` : ""}`}
                 aria-expanded={isNotificationsOpen}
                 onClick={() => setIsNotificationsOpen((open) => !open)}
-                className="relative rounded-full p-2 text-[#46464d] transition-colors hover:bg-[#eceef0] hover:text-[#191c1e]"
+                className="notification-trigger relative rounded-full p-2 text-[#46464d] transition-colors hover:bg-[#eceef0] hover:text-[#191c1e]"
               >
                 <Bell className="h-[19px] w-[19px]" />
                 {overdueTasks.length > 0 && (
@@ -1374,7 +1374,7 @@ export default function Page() {
                     onClick={() =>
                       setTaskCalendarMonth((month) => new Date(month.getFullYear(), month.getMonth() - 1, 1))
                     }
-                    className="rounded p-1 text-[#46464d] hover:bg-[#e6e8ea]"
+                    className="task-calendar-nav rounded p-1 text-[#46464d] transition-colors hover:bg-[#e6e8ea]"
                   >
                     <ChevronLeft className="h-4 w-4" />
                   </button>
@@ -1387,7 +1387,7 @@ export default function Page() {
                     onClick={() =>
                       setTaskCalendarMonth((month) => new Date(month.getFullYear(), month.getMonth() + 1, 1))
                     }
-                    className="rounded p-1 text-[#46464d] hover:bg-[#e6e8ea]"
+                    className="task-calendar-nav rounded p-1 text-[#46464d] transition-colors hover:bg-[#e6e8ea]"
                   >
                     <ChevronRight className="h-4 w-4" />
                   </button>
@@ -1403,7 +1403,8 @@ export default function Page() {
                       <div
                         key={day.key}
                         className={[
-                          "flex min-h-9 flex-col items-center justify-center overflow-hidden rounded-md text-[11px] font-medium",
+                          "task-calendar-day flex min-h-9 flex-col items-center justify-center overflow-hidden rounded-md text-[11px] font-medium",
+                          day.isToday ? "current-task-calendar-day ring-2 ring-[#006c49] ring-inset" : "",
                           day.taskCount > 0 ? "bg-[#f2f4f6] text-[#46464d]" : "text-[#77767e]",
                         ].join(" ")}
                       >

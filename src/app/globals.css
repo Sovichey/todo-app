@@ -206,6 +206,10 @@ input {
   color: rgb(30, 34, 56);
 }
 
+.app-dark .current-task-calendar-day {
+  box-shadow: inset 0 0 0 2px #6cf8bb;
+}
+
 .app-dark .analytics-selected-day {
   background-color: #6cf8bb;
 }
@@ -299,6 +303,23 @@ input {
 
 .app-dark .notification-item {
   background-color: #4b2931;
+}
+
+.app-dark .notification-trigger:hover {
+  background-color: #6cf8bb;
+  color: rgb(30, 34, 56);
+}
+
+.notification-trigger,
+.notification-trigger svg,
+.task-calendar-nav,
+.task-calendar-nav svg {
+  transition: background-color 160ms ease, color 160ms ease;
+}
+
+.app-dark .task-calendar-nav:hover {
+  background-color: #6cf8bb;
+  color: rgb(30, 34, 56);
 }
 
 .app-dark .modal-backdrop {
