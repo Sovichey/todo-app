@@ -32,7 +32,8 @@ import {
 } from "lucide-react";
 import Image from "next/image";
 import { jsPDF } from "jspdf";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { getSupabaseBrowserClient } from "@/lib/supabase";
 
 type Priority = "High" | "Low";
 type Category = "Work" | "Personal" | "People" | "Strategy" | "Audit" | "Maintenance";
@@ -88,6 +89,8 @@ const categoryChartColors: Record<Category, string> = {
   Maintenance: "#c77dff",
 };
 const STORAGE_KEY = "focuspulse-activity";
+const WORKSPACE_ID = process.env.NEXT_PUBLIC_SUPABASE_WORKSPACE_ID || "default";
+const supabase = getSupabaseBrowserClient();
 
 function formatDeadline(value: string) {
   if (!value) return "No deadline";
@@ -224,6 +227,15 @@ function getLocalDateKey(value: Date) {
   return `${value.getFullYear()}-${String(value.getMonth() + 1).padStart(2, "0")}-${String(value.getDate()).padStart(2, "0")}`;
 }
 
+type PersistedActivity = {
+  activeTab?: "new-task" | "done" | "analytics";
+  showDeletedTasks?: boolean;
+  taskList?: Task[];
+  completedList?: CompletedTask[];
+  deletedList?: DeletedTask[];
+  isDarkMode?: boolean;
+};
+
 export default function Page() {
   const [activeTab, setActiveTab] = useState<"new-task" | "done" | "analytics">("new-task");
   const [isAddFormOpen, setIsAddFormOpen] = useState(false);
@@ -242,6 +254,11 @@ export default function Page() {
   const [completedList, setCompletedList] = useState<CompletedTask[]>([]);
   const [deletedList, setDeletedList] = useState<DeletedTask[]>([]);
   const [isHydrated, setIsHydrated] = useState(false);
+  const [isCloudLoaded, setIsCloudLoaded] = useState(!supabase);
+  const [syncStatus, setSyncStatus] = useState<"local" | "loading" | "synced" | "offline" | "error">(
+    supabase ? "loading" : "local",
+  );
+  const skipCloudSaveRef = useRef(false);
   const [showDeletedTasks, setShowDeletedTasks] = useState(false);
   const [isDeleteAllConfirmOpen, setIsDeleteAllConfirmOpen] = useState(false);
   const [selectedDeletedIds, setSelectedDeletedIds] = useState<number[]>([]);
@@ -266,91 +283,180 @@ export default function Page() {
     () => new Date(new Date().getFullYear(), new Date().getMonth(), 1),
   );
 
+  const applyActivity = useCallback((parsedActivity: PersistedActivity) => {
+    if (parsedActivity.activeTab) setActiveTab(parsedActivity.activeTab);
+    if (typeof parsedActivity.showDeletedTasks === "boolean") {
+      setShowDeletedTasks(parsedActivity.showDeletedTasks);
+    }
+    if (typeof parsedActivity.isDarkMode === "boolean") {
+      setIsDarkMode(parsedActivity.isDarkMode);
+    }
+    if (Array.isArray(parsedActivity.taskList)) {
+      setTaskList(
+        parsedActivity.taskList.map((task) => {
+          const priority = normalizePriority(task.priority);
+          return {
+            ...task,
+            createdMonth: normalizeCreatedMonth(task.createdMonth),
+            createdAt: normalizeCreatedAt(task.createdAt),
+            priority,
+            urgent: task.urgent || priority === "High",
+          };
+        }),
+      );
+    }
+    if (Array.isArray(parsedActivity.completedList)) {
+      setCompletedList(
+        parsedActivity.completedList.map((task) => ({
+          ...task,
+          priority: normalizePriority(task.priority) ?? "Low",
+          createdMonth: normalizeCreatedMonth(task.createdMonth),
+          addedAt: normalizeCreatedAt(task.addedAt),
+          completedAtExact: normalizeCreatedAt(task.completedAtExact),
+          completedMonth: normalizeCompletedMonth(task.completedMonth),
+          group: task.completedAtExact ? getCompletionGroup(task.completedAtExact) : task.group,
+        })),
+      );
+    }
+    if (Array.isArray(parsedActivity.deletedList)) {
+      setDeletedList(
+        parsedActivity.deletedList.filter((task) => {
+          const deletedAt = new Date(task.deletedAt).getTime();
+          return !Number.isNaN(deletedAt) && Date.now() - deletedAt < 30 * 86400000;
+        }),
+      );
+    }
+  }, []);
+
   useEffect(() => {
+    let isCancelled = false;
     const savedActivity = window.localStorage.getItem(STORAGE_KEY);
+    let localActivity: PersistedActivity | null = null;
 
     if (savedActivity) {
       try {
-        const parsedActivity = JSON.parse(savedActivity) as {
-          activeTab?: "new-task" | "done" | "analytics";
-          showDeletedTasks?: boolean;
-          taskList?: Task[];
-          completedList?: CompletedTask[];
-          deletedList?: DeletedTask[];
-          isDarkMode?: boolean;
-        };
-
+        localActivity = JSON.parse(savedActivity) as PersistedActivity;
         // Restore persisted client state after hydration.
         // eslint-disable-next-line react-hooks/set-state-in-effect
-        if (parsedActivity.activeTab) setActiveTab(parsedActivity.activeTab);
-        if (typeof parsedActivity.showDeletedTasks === "boolean") {
-          setShowDeletedTasks(parsedActivity.showDeletedTasks);
-        }
-        if (typeof parsedActivity.isDarkMode === "boolean") {
-          setIsDarkMode(parsedActivity.isDarkMode);
-        }
-        if (Array.isArray(parsedActivity.taskList)) {
-          setTaskList(
-            parsedActivity.taskList.map((task) => {
-              const priority = normalizePriority(task.priority);
-              return {
-                ...task,
-                createdMonth: normalizeCreatedMonth(task.createdMonth),
-                createdAt: normalizeCreatedAt(task.createdAt),
-                priority,
-                urgent: task.urgent || priority === "High",
-              };
-            }),
-          );
-        }
-        if (Array.isArray(parsedActivity.completedList)) {
-          setCompletedList(
-            parsedActivity.completedList.map((task) => ({
-              ...task,
-              priority: normalizePriority(task.priority) ?? "Low",
-              createdMonth: normalizeCreatedMonth(task.createdMonth),
-              addedAt: normalizeCreatedAt(task.addedAt),
-              completedAtExact: normalizeCreatedAt(task.completedAtExact),
-              completedMonth: normalizeCompletedMonth(task.completedMonth),
-              group: task.completedAtExact ? getCompletionGroup(task.completedAtExact) : task.group,
-            })),
-          );
-        }
-        if (Array.isArray(parsedActivity.deletedList)) {
-          setDeletedList(
-            parsedActivity.deletedList.filter((task) => {
-              const deletedAt = new Date(task.deletedAt).getTime();
-              return !Number.isNaN(deletedAt) && Date.now() - deletedAt < 30 * 86400000;
-            }),
-          );
-        }
+        applyActivity(localActivity);
       } catch (error) {
         console.error("Unable to restore saved TverTask activity.", error);
       }
     }
 
-    setIsHydrated(true);
-  }, []);
+    const loadCloudActivity = async () => {
+      if (!supabase) {
+        if (!isCancelled) setIsHydrated(true);
+        return;
+      }
+
+      const { data, error } = await supabase
+        .from("app_state")
+        .select("state")
+        .eq("id", WORKSPACE_ID)
+        .maybeSingle();
+
+      if (isCancelled) return;
+
+      if (error) {
+        console.error("Unable to load TverTask activity from Supabase.", error);
+        setSyncStatus("offline");
+      } else if (data?.state) {
+        skipCloudSaveRef.current = true;
+        applyActivity(data.state as PersistedActivity);
+        setSyncStatus("synced");
+      } else if (localActivity) {
+        const { error: migrationError } = await supabase.from("app_state").upsert({
+          id: WORKSPACE_ID,
+          state: localActivity,
+          updated_at: new Date().toISOString(),
+        });
+        if (migrationError) {
+          console.error("Unable to migrate local TverTask activity to Supabase.", migrationError);
+          setSyncStatus("error");
+        } else {
+          setSyncStatus("synced");
+        }
+      } else {
+        setSyncStatus("synced");
+      }
+
+      setIsCloudLoaded(true);
+      setIsHydrated(true);
+    };
+
+    void loadCloudActivity();
+
+    const channel = supabase
+      ?.channel(`tvertask-${WORKSPACE_ID}`)
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "app_state", filter: `id=eq.${WORKSPACE_ID}` },
+        (payload) => {
+          const state = payload.new && typeof payload.new === "object" ? payload.new.state : null;
+          if (!state || isCancelled) return;
+          skipCloudSaveRef.current = true;
+          applyActivity(state as PersistedActivity);
+          setSyncStatus("synced");
+        },
+      )
+      .subscribe();
+
+    return () => {
+      isCancelled = true;
+      if (channel) void supabase?.removeChannel(channel);
+    };
+  }, [applyActivity]);
 
   useEffect(() => {
-    if (!isHydrated) return;
+    if (!isHydrated || !isCloudLoaded) return;
+
+    const activity = {
+      activeTab,
+      showDeletedTasks,
+      taskList,
+      completedList,
+      deletedList,
+      isDarkMode,
+    };
 
     try {
-      window.localStorage.setItem(
-        STORAGE_KEY,
-        JSON.stringify({
-          activeTab,
-          showDeletedTasks,
-          taskList,
-          completedList,
-          deletedList,
-          isDarkMode,
-        }),
-      );
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(activity));
     } catch (error) {
       console.error("Unable to save TverTask activity.", error);
     }
-  }, [activeTab, completedList, deletedList, isDarkMode, isHydrated, showDeletedTasks, taskList]);
+
+    if (!supabase) return;
+    if (skipCloudSaveRef.current) {
+      skipCloudSaveRef.current = false;
+      return;
+    }
+
+    void supabase
+      .from("app_state")
+      .upsert({
+        id: WORKSPACE_ID,
+        state: activity,
+        updated_at: new Date().toISOString(),
+      })
+      .then(({ error }) => {
+        if (error) {
+          console.error("Unable to save TverTask activity to Supabase.", error);
+          setSyncStatus("error");
+        } else {
+          setSyncStatus("synced");
+        }
+      });
+  }, [
+    activeTab,
+    completedList,
+    deletedList,
+    isCloudLoaded,
+    isDarkMode,
+    isHydrated,
+    showDeletedTasks,
+    taskList,
+  ]);
 
   useEffect(() => {
     const timer = window.setInterval(() => setCurrentTime(new Date()), 60000);
@@ -887,6 +993,22 @@ export default function Page() {
             <h1 className="text-[18px] font-semibold tracking-[-0.01em] text-[#191c1e]">
               TverTask
             </h1>
+            <span
+              className="text-[10px] font-medium text-[#77767e]"
+              title={
+                syncStatus === "synced"
+                  ? "Synced with Supabase"
+                  : syncStatus === "loading"
+                    ? "Connecting to Supabase"
+                    : syncStatus === "offline"
+                      ? "Supabase is unavailable; changes are saved locally"
+                      : syncStatus === "error"
+                        ? "Supabase sync failed; changes are saved locally"
+                        : "Using local storage"
+              }
+            >
+              {syncStatus === "synced" ? "Synced" : syncStatus === "loading" ? "Syncing..." : "Offline"}
+            </span>
           </div>
           <div className="flex items-center gap-2">
             <div ref={notificationRef} className="relative">
