@@ -279,6 +279,8 @@ type PersistedActivity = {
   isDarkMode?: boolean;
 };
 
+type CloudActivity = Pick<PersistedActivity, "taskList" | "completedList" | "deletedList">;
+
 export default function Page() {
   const [activeTab, setActiveTab] = useState<"new-task" | "done" | "analytics">(
     "new-task",
@@ -332,13 +334,18 @@ export default function Page() {
     () => new Date(new Date().getFullYear(), new Date().getMonth(), 1),
   );
 
-  const applyActivity = useCallback((parsedActivity: PersistedActivity) => {
-    if (parsedActivity.activeTab) setActiveTab(parsedActivity.activeTab);
-    if (typeof parsedActivity.showDeletedTasks === "boolean") {
-      setShowDeletedTasks(parsedActivity.showDeletedTasks);
-    }
-    if (typeof parsedActivity.isDarkMode === "boolean") {
-      setIsDarkMode(parsedActivity.isDarkMode);
+  const applyActivity = useCallback((
+    parsedActivity: PersistedActivity,
+    includePreferences = true,
+  ) => {
+    if (includePreferences) {
+      if (parsedActivity.activeTab) setActiveTab(parsedActivity.activeTab);
+      if (typeof parsedActivity.showDeletedTasks === "boolean") {
+        setShowDeletedTasks(parsedActivity.showDeletedTasks);
+      }
+      if (typeof parsedActivity.isDarkMode === "boolean") {
+        setIsDarkMode(parsedActivity.isDarkMode);
+      }
     }
     if (Array.isArray(parsedActivity.taskList)) {
       setTaskList(
@@ -416,14 +423,18 @@ export default function Page() {
         setSyncStatus("offline");
       } else if (data?.state) {
         skipCloudSaveRef.current = true;
-        applyActivity(data.state as PersistedActivity);
+        applyActivity(data.state as CloudActivity, false);
         setSyncStatus("synced");
       } else if (localActivity) {
         const { error: migrationError } = await supabase
           .from("app_state")
           .upsert({
             id: WORKSPACE_ID,
-            state: localActivity,
+            state: {
+              taskList: localActivity.taskList ?? [],
+              completedList: localActivity.completedList ?? [],
+              deletedList: localActivity.deletedList ?? [],
+            } satisfies CloudActivity,
             updated_at: new Date().toISOString(),
           });
         if (migrationError) {
@@ -464,7 +475,7 @@ export default function Page() {
               : null;
           if (!state || isCancelled) return;
           skipCloudSaveRef.current = true;
-          applyActivity(state as PersistedActivity);
+          applyActivity(state as CloudActivity, false);
           setSyncStatus("synced");
         },
       )
@@ -487,6 +498,11 @@ export default function Page() {
       deletedList,
       isDarkMode,
     };
+    const cloudActivity: CloudActivity = {
+      taskList,
+      completedList,
+      deletedList,
+    };
 
     try {
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(activity));
@@ -504,7 +520,7 @@ export default function Page() {
       .from("app_state")
       .upsert({
         id: WORKSPACE_ID,
-        state: activity,
+        state: cloudActivity,
         updated_at: new Date().toISOString(),
       })
       .then(({ error }) => {
