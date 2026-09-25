@@ -12,7 +12,11 @@ export function getSupabaseBrowserClient() {
   browserClient =
     url && anonKey
       ? createClient(url, anonKey, {
-          auth: { persistSession: false },
+          auth: {
+            persistSession: true,
+            autoRefreshToken: true,
+            detectSessionInUrl: true,
+          },
         })
       : null;
 
