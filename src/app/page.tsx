@@ -34,6 +34,7 @@ import Image from "next/image";
 import { jsPDF } from "jspdf";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { getSupabaseBrowserClient } from "@/lib/supabase";
+import type { User } from "@supabase/supabase-js";
 
 type Priority = "High" | "Low";
 type Category =
@@ -111,7 +112,6 @@ const categoryChartColors: Record<Category, string> = {
   Maintenance: "#c77dff",
 };
 const STORAGE_KEY = "focuspulse-activity";
-const WORKSPACE_ID = process.env.NEXT_PUBLIC_SUPABASE_WORKSPACE_ID || "default";
 const supabase = getSupabaseBrowserClient();
 
 function formatDeadline(value: string) {
@@ -282,6 +282,14 @@ type PersistedActivity = {
 type CloudActivity = Pick<PersistedActivity, "taskList" | "completedList" | "deletedList">;
 
 export default function Page() {
+  const [user, setUser] = useState<User | null>(null);
+  const [authReady, setAuthReady] = useState(!supabase);
+  const [authMode, setAuthMode] = useState<"sign-in" | "sign-up">("sign-in");
+  const [authEmail, setAuthEmail] = useState("");
+  const [authPassword, setAuthPassword] = useState("");
+  const [authError, setAuthError] = useState("");
+  const [authMessage, setAuthMessage] = useState("");
+  const [isAuthSubmitting, setIsAuthSubmitting] = useState(false);
   const [activeTab, setActiveTab] = useState<"new-task" | "done" | "analytics">(
     "new-task",
   );
@@ -333,6 +341,70 @@ export default function Page() {
   const [analyticsMonth, setAnalyticsMonth] = useState(
     () => new Date(new Date().getFullYear(), new Date().getMonth(), 1),
   );
+  const storageKey = user ? `${STORAGE_KEY}:${user.id}` : STORAGE_KEY;
+
+  useEffect(() => {
+    if (!supabase) return;
+
+    let isCancelled = false;
+    const loadSession = async () => {
+      const { data, error } = await supabase.auth.getSession();
+      if (isCancelled) return;
+      if (error) {
+        console.error("Unable to restore Supabase session.", error);
+        setAuthError("Unable to restore your session. Please sign in again.");
+      }
+      setUser(data.session?.user ?? null);
+      setAuthReady(true);
+    };
+
+    void loadSession();
+    const { data } = supabase.auth.onAuthStateChange((_event, session) => {
+      setUser(session?.user ?? null);
+      setAuthReady(true);
+    });
+
+    return () => {
+      isCancelled = true;
+      data.subscription.unsubscribe();
+    };
+  }, []);
+
+  const submitAuth = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!supabase) return;
+
+    setIsAuthSubmitting(true);
+    setAuthError("");
+    setAuthMessage("");
+
+    const result =
+      authMode === "sign-in"
+        ? await supabase.auth.signInWithPassword({
+            email: authEmail.trim(),
+            password: authPassword,
+          })
+        : await supabase.auth.signUp({
+            email: authEmail.trim(),
+            password: authPassword,
+          });
+
+    if (result.error) {
+      setAuthError(result.error.message);
+    } else if (authMode === "sign-up" && !result.data.session) {
+      setAuthMessage("Account created. Check your email to confirm your account, then sign in.");
+    }
+    setIsAuthSubmitting(false);
+  };
+
+  const signOut = async () => {
+    if (!supabase) return;
+    const { error } = await supabase.auth.signOut();
+    if (error) {
+      console.error("Unable to sign out of Supabase.", error);
+      setAuthError("Unable to sign out. Please try again.");
+    }
+  };
 
   const applyActivity = useCallback((
     parsedActivity: PersistedActivity,
@@ -390,7 +462,13 @@ export default function Page() {
 
   useEffect(() => {
     let isCancelled = false;
-    const savedActivity = window.localStorage.getItem(STORAGE_KEY);
+    if (!user) {
+      return;
+    }
+
+    const savedActivity =
+      window.localStorage.getItem(storageKey) ??
+      window.localStorage.getItem(STORAGE_KEY);
     let localActivity: PersistedActivity | null = null;
 
     if (savedActivity) {
@@ -413,7 +491,7 @@ export default function Page() {
       const { data, error } = await supabase
         .from("app_state")
         .select("state")
-        .eq("id", WORKSPACE_ID)
+        .eq("user_id", user.id)
         .maybeSingle();
 
       if (isCancelled) return;
@@ -429,7 +507,8 @@ export default function Page() {
         const { error: migrationError } = await supabase
           .from("app_state")
           .upsert({
-            id: WORKSPACE_ID,
+            id: user.id,
+            user_id: user.id,
             state: {
               taskList: localActivity.taskList ?? [],
               completedList: localActivity.completedList ?? [],
@@ -457,14 +536,14 @@ export default function Page() {
     void loadCloudActivity();
 
     const channel = supabase
-      ?.channel(`tvertask-${WORKSPACE_ID}`)
+      ?.channel(`tvertask-${user.id}`)
       .on(
         "postgres_changes",
         {
           event: "*",
           schema: "public",
           table: "app_state",
-          filter: `id=eq.${WORKSPACE_ID}`,
+          filter: `user_id=eq.${user.id}`,
         },
         (payload) => {
           const state =
@@ -485,10 +564,10 @@ export default function Page() {
       isCancelled = true;
       if (channel) void supabase?.removeChannel(channel);
     };
-  }, [applyActivity]);
+  }, [applyActivity, storageKey, user]);
 
   useEffect(() => {
-    if (!isHydrated || !isCloudLoaded) return;
+    if (!isHydrated || !isCloudLoaded || !user) return;
 
     const activity = {
       activeTab,
@@ -505,7 +584,7 @@ export default function Page() {
     };
 
     try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(activity));
+      window.localStorage.setItem(storageKey, JSON.stringify(activity));
     } catch (error) {
       console.error("Unable to save TverTask activity.", error);
     }
@@ -519,7 +598,8 @@ export default function Page() {
     void supabase
       .from("app_state")
       .upsert({
-        id: WORKSPACE_ID,
+        id: user.id,
+        user_id: user?.id,
         state: cloudActivity,
         updated_at: new Date().toISOString(),
       })
@@ -540,6 +620,8 @@ export default function Page() {
     isHydrated,
     showDeletedTasks,
     taskList,
+    storageKey,
+    user,
   ]);
 
   useEffect(() => {
@@ -1174,6 +1256,97 @@ export default function Page() {
     });
   };
 
+  if (!authReady) {
+    return (
+      <main className="flex min-h-screen items-center justify-center bg-[#f7f9fb] px-5">
+        <p className="text-sm text-[#77767e]">Loading your account...</p>
+      </main>
+    );
+  }
+
+  if (!supabase) {
+    return (
+      <main className="flex min-h-screen items-center justify-center bg-[#f7f9fb] px-5">
+        <div className="w-full max-w-sm rounded-2xl bg-white p-6 text-center shadow-sm">
+          <h1 className="text-xl font-semibold text-[#191c1e]">Supabase is not configured</h1>
+          <p className="mt-2 text-sm leading-relaxed text-[#77767e]">
+            Add the Supabase environment variables and restart the app.
+          </p>
+        </div>
+      </main>
+    );
+  }
+
+  if (!user) {
+    return (
+      <main className="flex min-h-screen items-center justify-center bg-[#f7f9fb] px-5">
+        <form
+          onSubmit={submitAuth}
+          className="w-full max-w-sm rounded-2xl bg-white p-6 shadow-sm"
+        >
+          <div className="text-center">
+            <Image
+              alt="TverTask App Logo"
+              className="mx-auto h-12 w-12 rounded-full object-cover"
+              src="/LogoTverTask.png"
+              width={48}
+              height={48}
+            />
+            <h1 className="mt-3 text-2xl font-semibold text-[#191c1e]">Welcome to TverTask</h1>
+            <p className="mt-1 text-sm text-[#77767e]">
+              {authMode === "sign-in" ? "Sign in to access your tasks." : "Create your private task account."}
+            </p>
+          </div>
+          <label className="mt-6 block text-xs font-semibold text-[#46464d]" htmlFor="auth-email">
+            Email
+          </label>
+          <input
+            id="auth-email"
+            required
+            type="email"
+            value={authEmail}
+            onChange={(event) => setAuthEmail(event.target.value)}
+            className="mt-1.5 w-full rounded-lg border border-[#d8dce0] px-3 py-2.5 text-sm outline-none focus:border-[#006c49]"
+            autoComplete="email"
+          />
+          <label className="mt-4 block text-xs font-semibold text-[#46464d]" htmlFor="auth-password">
+            Password
+          </label>
+          <input
+            id="auth-password"
+            required
+            minLength={6}
+            type="password"
+            value={authPassword}
+            onChange={(event) => setAuthPassword(event.target.value)}
+            className="mt-1.5 w-full rounded-lg border border-[#d8dce0] px-3 py-2.5 text-sm outline-none focus:border-[#006c49]"
+            autoComplete={authMode === "sign-in" ? "current-password" : "new-password"}
+          />
+          {authError && <p className="mt-3 text-xs text-[#ba1a1a]">{authError}</p>}
+          {authMessage && <p className="mt-3 text-xs text-[#006c49]">{authMessage}</p>}
+          <button
+            type="submit"
+            disabled={isAuthSubmitting}
+            className="mt-5 w-full rounded-lg bg-[#006c49] px-4 py-2.5 text-sm font-semibold text-white transition-opacity disabled:cursor-wait disabled:opacity-60"
+          >
+            {isAuthSubmitting ? "Please wait..." : authMode === "sign-in" ? "Sign in" : "Create account"}
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setAuthMode((mode) => (mode === "sign-in" ? "sign-up" : "sign-in"));
+              setAuthError("");
+              setAuthMessage("");
+            }}
+            className="mt-4 w-full text-center text-xs font-semibold text-[#006c49]"
+          >
+            {authMode === "sign-in" ? "Create a new account" : "I already have an account"}
+          </button>
+        </form>
+      </main>
+    );
+  }
+
   return (
     <div
       className={
@@ -1287,6 +1460,14 @@ export default function Page() {
               ) : (
                 <Moon className="h-4 w-4" />
               )}
+            </button>
+            <button
+              type="button"
+              onClick={() => void signOut()}
+              title={`Sign out ${user.email ?? ""}`}
+              className="rounded-full border border-[#c7cbd0] bg-white px-2.5 py-2 text-[10px] font-semibold text-[#46464d] transition-colors hover:bg-[#f2f4f6]"
+            >
+              Sign out
             </button>
           </div>
         </div>
