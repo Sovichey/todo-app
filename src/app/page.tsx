@@ -36,7 +36,13 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { getSupabaseBrowserClient } from "@/lib/supabase";
 
 type Priority = "High" | "Low";
-type Category = "Work" | "Personal" | "People" | "Strategy" | "Audit" | "Maintenance";
+type Category =
+  | "Work"
+  | "Personal"
+  | "People"
+  | "Strategy"
+  | "Audit"
+  | "Maintenance";
 
 type Task = {
   id: number;
@@ -78,8 +84,24 @@ type DeletedTask = {
   deletedAt: string;
 };
 
-const filters = ["All", "Work", "Personal", "People", "Strategy", "Audit", "Maintenance"] as const;
-const doneFilters = ["All", "Work", "Personal", "People", "Strategy", "Audit", "Maintenance"] as const;
+const filters = [
+  "All",
+  "Work",
+  "Personal",
+  "People",
+  "Strategy",
+  "Audit",
+  "Maintenance",
+] as const;
+const doneFilters = [
+  "All",
+  "Work",
+  "Personal",
+  "People",
+  "Strategy",
+  "Audit",
+  "Maintenance",
+] as const;
 const categoryChartColors: Record<Category, string> = {
   Work: "#080c21",
   Personal: "#006c49",
@@ -98,8 +120,14 @@ function formatDeadline(value: string) {
 
   const deadline = new Date(`${value}T00:00:00`);
   const today = new Date();
-  const todayStart = new Date(today.getFullYear(), today.getMonth(), today.getDate());
-  const differenceInDays = Math.round((deadline.getTime() - todayStart.getTime()) / 86400000);
+  const todayStart = new Date(
+    today.getFullYear(),
+    today.getMonth(),
+    today.getDate(),
+  );
+  const differenceInDays = Math.round(
+    (deadline.getTime() - todayStart.getTime()) / 86400000,
+  );
 
   if (differenceInDays === -1) return "Yesterday";
   if (differenceInDays === 0) return "Today";
@@ -121,9 +149,14 @@ function formatDeadlineTime(value?: string) {
 
 function getDeadlineDate(dateValue: string, timeValue?: string) {
   let normalizedDate = dateValue;
-  if (dateValue === "Today" || dateValue === "Tomorrow" || dateValue === "Yesterday") {
+  if (
+    dateValue === "Today" ||
+    dateValue === "Tomorrow" ||
+    dateValue === "Yesterday"
+  ) {
     const relativeDate = new Date();
-    const dayOffset = dateValue === "Tomorrow" ? 1 : dateValue === "Yesterday" ? -1 : 0;
+    const dayOffset =
+      dateValue === "Tomorrow" ? 1 : dateValue === "Yesterday" ? -1 : 0;
     relativeDate.setDate(relativeDate.getDate() + dayOffset);
     normalizedDate = getLocalDateKey(relativeDate);
   }
@@ -151,11 +184,15 @@ function currentMonthKey() {
 
 function normalizeCompletedMonth(value: unknown) {
   const currentMonth = currentMonthKey();
-  return value === "2026-10" || typeof value !== "string" ? currentMonth : value;
+  return value === "2026-10" || typeof value !== "string"
+    ? currentMonth
+    : value;
 }
 
 function normalizeCreatedMonth(value: unknown) {
-  return typeof value === "string" && /^\d{4}-\d{2}$/.test(value) ? value : currentMonthKey();
+  return typeof value === "string" && /^\d{4}-\d{2}$/.test(value)
+    ? value
+    : currentMonthKey();
 }
 
 function formatCreatedAt(value?: string) {
@@ -193,9 +230,15 @@ function getCompletionGroup(value?: string): CompletedTask["group"] {
   if (Number.isNaN(completedAt.getTime())) return "Earlier this week";
 
   const now = new Date();
-  const completedDate = new Date(completedAt.getFullYear(), completedAt.getMonth(), completedAt.getDate());
+  const completedDate = new Date(
+    completedAt.getFullYear(),
+    completedAt.getMonth(),
+    completedAt.getDate(),
+  );
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  const daysAgo = Math.round((today.getTime() - completedDate.getTime()) / 86400000);
+  const daysAgo = Math.round(
+    (today.getTime() - completedDate.getTime()) / 86400000,
+  );
 
   if (daysAgo === 0) return "Today";
   if (daysAgo === 1) return "Yesterday";
@@ -237,7 +280,9 @@ type PersistedActivity = {
 };
 
 export default function Page() {
-  const [activeTab, setActiveTab] = useState<"new-task" | "done" | "analytics">("new-task");
+  const [activeTab, setActiveTab] = useState<"new-task" | "done" | "analytics">(
+    "new-task",
+  );
   const [isAddFormOpen, setIsAddFormOpen] = useState(false);
   const [openTaskMenuId, setOpenTaskMenuId] = useState<number | null>(null);
   const [editingTaskId, setEditingTaskId] = useState<number | null>(null);
@@ -246,8 +291,10 @@ export default function Page() {
   const [newTaskDeadlineTime, setNewTaskDeadlineTime] = useState("");
   const [newTaskType, setNewTaskType] = useState<Category | "">("");
   const [newTaskPriority, setNewTaskPriority] = useState<Priority | "">("");
-  const [activeFilter, setActiveFilter] = useState<(typeof filters)[number]>("All");
-  const [doneFilter, setDoneFilter] = useState<(typeof doneFilters)[number]>("All");
+  const [activeFilter, setActiveFilter] =
+    useState<(typeof filters)[number]>("All");
+  const [doneFilter, setDoneFilter] =
+    useState<(typeof doneFilters)[number]>("All");
   const [newTaskSearch, setNewTaskSearch] = useState("");
   const [doneSearch, setDoneSearch] = useState("");
   const [taskList, setTaskList] = useState<Task[]>([]);
@@ -255,9 +302,9 @@ export default function Page() {
   const [deletedList, setDeletedList] = useState<DeletedTask[]>([]);
   const [isHydrated, setIsHydrated] = useState(false);
   const [isCloudLoaded, setIsCloudLoaded] = useState(!supabase);
-  const [syncStatus, setSyncStatus] = useState<"local" | "loading" | "synced" | "offline" | "error">(
-    supabase ? "loading" : "local",
-  );
+  const [syncStatus, setSyncStatus] = useState<
+    "local" | "loading" | "synced" | "offline" | "error"
+  >(supabase ? "loading" : "local");
   const skipCloudSaveRef = useRef(false);
   const [showDeletedTasks, setShowDeletedTasks] = useState(false);
   const [isDeleteAllConfirmOpen, setIsDeleteAllConfirmOpen] = useState(false);
@@ -266,7 +313,9 @@ export default function Page() {
     action: "restore" | "delete";
     taskId: number;
   } | null>(null);
-  const [selectedCalendarDay, setSelectedCalendarDay] = useState<string | null>(null);
+  const [selectedCalendarDay, setSelectedCalendarDay] = useState<string | null>(
+    null,
+  );
   const [currentTime, setCurrentTime] = useState(() => new Date());
   const [taskCalendarMonth, setTaskCalendarMonth] = useState(() => new Date());
   const [isTaskCalendarOpen, setIsTaskCalendarOpen] = useState(false);
@@ -314,7 +363,9 @@ export default function Page() {
           addedAt: normalizeCreatedAt(task.addedAt),
           completedAtExact: normalizeCreatedAt(task.completedAtExact),
           completedMonth: normalizeCompletedMonth(task.completedMonth),
-          group: task.completedAtExact ? getCompletionGroup(task.completedAtExact) : task.group,
+          group: task.completedAtExact
+            ? getCompletionGroup(task.completedAtExact)
+            : task.group,
         })),
       );
     }
@@ -322,7 +373,9 @@ export default function Page() {
       setDeletedList(
         parsedActivity.deletedList.filter((task) => {
           const deletedAt = new Date(task.deletedAt).getTime();
-          return !Number.isNaN(deletedAt) && Date.now() - deletedAt < 30 * 86400000;
+          return (
+            !Number.isNaN(deletedAt) && Date.now() - deletedAt < 30 * 86400000
+          );
         }),
       );
     }
@@ -366,13 +419,18 @@ export default function Page() {
         applyActivity(data.state as PersistedActivity);
         setSyncStatus("synced");
       } else if (localActivity) {
-        const { error: migrationError } = await supabase.from("app_state").upsert({
-          id: WORKSPACE_ID,
-          state: localActivity,
-          updated_at: new Date().toISOString(),
-        });
+        const { error: migrationError } = await supabase
+          .from("app_state")
+          .upsert({
+            id: WORKSPACE_ID,
+            state: localActivity,
+            updated_at: new Date().toISOString(),
+          });
         if (migrationError) {
-          console.error("Unable to migrate local TverTask activity to Supabase.", migrationError);
+          console.error(
+            "Unable to migrate local TverTask activity to Supabase.",
+            migrationError,
+          );
           setSyncStatus("error");
         } else {
           setSyncStatus("synced");
@@ -391,9 +449,19 @@ export default function Page() {
       ?.channel(`tvertask-${WORKSPACE_ID}`)
       .on(
         "postgres_changes",
-        { event: "*", schema: "public", table: "app_state", filter: `id=eq.${WORKSPACE_ID}` },
+        {
+          event: "*",
+          schema: "public",
+          table: "app_state",
+          filter: `id=eq.${WORKSPACE_ID}`,
+        },
         (payload) => {
-          const state = payload.new && typeof payload.new === "object" ? payload.new.state : null;
+          const state =
+            payload.new &&
+            typeof payload.new === "object" &&
+            "state" in payload.new
+              ? (payload.new as { state?: unknown }).state
+              : null;
           if (!state || isCancelled) return;
           skipCloudSaveRef.current = true;
           applyActivity(state as PersistedActivity);
@@ -467,7 +535,10 @@ export default function Page() {
     if (openTaskMenuId === null) return;
 
     const handlePointerDown = (event: PointerEvent) => {
-      if (taskMenuRef.current && !taskMenuRef.current.contains(event.target as Node)) {
+      if (
+        taskMenuRef.current &&
+        !taskMenuRef.current.contains(event.target as Node)
+      ) {
         setOpenTaskMenuId(null);
       }
     };
@@ -480,7 +551,10 @@ export default function Page() {
     if (!isNotificationsOpen) return;
 
     const handlePointerDown = (event: PointerEvent) => {
-      if (notificationRef.current && !notificationRef.current.contains(event.target as Node)) {
+      if (
+        notificationRef.current &&
+        !notificationRef.current.contains(event.target as Node)
+      ) {
         setIsNotificationsOpen(false);
       }
     };
@@ -495,18 +569,34 @@ export default function Page() {
     return taskList
       .filter((task) => {
         const matchesFilter =
-          activeFilter === "All" ||
-          task.category === activeFilter;
-        const searchableTask = [task.title, task.category, task.priority, task.date, formatDeadline(task.date)]
+          activeFilter === "All" || task.category === activeFilter;
+        const searchableTask = [
+          task.title,
+          task.category,
+          task.priority,
+          task.date,
+          formatDeadline(task.date),
+        ]
           .filter(Boolean)
           .join(" ")
           .toLowerCase();
-        const matchesSearch = !lowerQuery || searchableTask.includes(lowerQuery);
+        const matchesSearch =
+          !lowerQuery || searchableTask.includes(lowerQuery);
         return matchesFilter && matchesSearch;
       })
       .sort((firstTask, secondTask) => {
-        const firstDeadline = firstTask.date ? getDeadlineDate(firstTask.date, firstTask.deadlineTime)?.getTime() ?? null : null;
-        const secondDeadline = secondTask.date ? getDeadlineDate(secondTask.date, secondTask.deadlineTime)?.getTime() ?? null : null;
+        const firstDeadline = firstTask.date
+          ? (getDeadlineDate(
+              firstTask.date,
+              firstTask.deadlineTime,
+            )?.getTime() ?? null)
+          : null;
+        const secondDeadline = secondTask.date
+          ? (getDeadlineDate(
+              secondTask.date,
+              secondTask.deadlineTime,
+            )?.getTime() ?? null)
+          : null;
 
         if (firstDeadline === null && secondDeadline === null) return 0;
         if (firstDeadline === null) return 1;
@@ -526,9 +616,14 @@ export default function Page() {
 
     completedList.forEach((item) => {
       const matchesFilter =
-        doneFilter === "All" ||
-        item.category === doneFilter;
-      const searchableTask = [item.title, item.category, item.priority, item.added, item.completedAt]
+        doneFilter === "All" || item.category === doneFilter;
+      const searchableTask = [
+        item.title,
+        item.category,
+        item.priority,
+        item.added,
+        item.completedAt,
+      ]
         .filter(Boolean)
         .join(" ")
         .toLowerCase();
@@ -610,7 +705,10 @@ export default function Page() {
     ]);
   };
 
-  const requestDoneActionConfirmation = (action: "restore" | "delete", taskId: number) => {
+  const requestDoneActionConfirmation = (
+    action: "restore" | "delete",
+    taskId: number,
+  ) => {
     setDoneActionConfirm({ action, taskId });
   };
 
@@ -651,7 +749,9 @@ export default function Page() {
     if (!task) return;
 
     setDeletedList((previous) => previous.filter((item) => item.id !== id));
-    setSelectedDeletedIds((previous) => previous.filter((selectedId) => selectedId !== id));
+    setSelectedDeletedIds((previous) =>
+      previous.filter((selectedId) => selectedId !== id),
+    );
     if (task.completedAt) {
       const completedAt = task.completedAt;
       setCompletedList((previous) => [
@@ -717,12 +817,18 @@ export default function Page() {
       category: newTaskType || undefined,
       priority: newTaskPriority || undefined,
       date: newTaskDeadline || "",
-      createdMonth: editingTaskId === null
-        ? currentMonthKey()
-        : normalizeCreatedMonth(taskList.find((task) => task.id === editingTaskId)?.createdMonth),
-      createdAt: editingTaskId === null
-        ? new Date().toISOString()
-        : normalizeCreatedAt(taskList.find((task) => task.id === editingTaskId)?.createdAt),
+      createdMonth:
+        editingTaskId === null
+          ? currentMonthKey()
+          : normalizeCreatedMonth(
+              taskList.find((task) => task.id === editingTaskId)?.createdMonth,
+            ),
+      createdAt:
+        editingTaskId === null
+          ? new Date().toISOString()
+          : normalizeCreatedAt(
+              taskList.find((task) => task.id === editingTaskId)?.createdAt,
+            ),
       deadlineTime: newTaskDeadlineTime || undefined,
       urgent: newTaskPriority === "High",
     };
@@ -737,16 +843,24 @@ export default function Page() {
 
   const remaining = taskList.length;
   const retainedDeletedList = useMemo(
-    () => deletedList.filter((task) => currentTime.getTime() - new Date(task.deletedAt).getTime() < 30 * 86400000),
+    () =>
+      deletedList.filter(
+        (task) =>
+          currentTime.getTime() - new Date(task.deletedAt).getTime() <
+          30 * 86400000,
+      ),
     [currentTime, deletedList],
   );
   const selectedDeletedCount = selectedDeletedIds.filter((id) =>
     retainedDeletedList.some((task) => task.id === id),
   ).length;
   const allDeletedSelected =
-    retainedDeletedList.length > 0 && selectedDeletedCount === retainedDeletedList.length;
+    retainedDeletedList.length > 0 &&
+    selectedDeletedCount === retainedDeletedList.length;
   const toggleAllDeletedTasks = () => {
-    setSelectedDeletedIds(allDeletedSelected ? [] : retainedDeletedList.map((task) => task.id));
+    setSelectedDeletedIds(
+      allDeletedSelected ? [] : retainedDeletedList.map((task) => task.id),
+    );
     setIsDeleteAllConfirmOpen(false);
   };
 
@@ -765,7 +879,9 @@ export default function Page() {
 
   const toggleDeletedTask = (id: number) => {
     setSelectedDeletedIds((previous) =>
-      previous.includes(id) ? previous.filter((selectedId) => selectedId !== id) : [...previous, id],
+      previous.includes(id)
+        ? previous.filter((selectedId) => selectedId !== id)
+        : [...previous, id],
     );
     setIsDeleteAllConfirmOpen(false);
   };
@@ -779,18 +895,33 @@ export default function Page() {
   }, [currentTime, taskList]);
   const analytics = useMemo(() => {
     const selectedMonthKey = `${analyticsMonth.getFullYear()}-${String(analyticsMonth.getMonth() + 1).padStart(2, "0")}`;
-    const completedInMonth = completedList.filter((task) => task.completedMonth === selectedMonthKey);
-    const activeInMonth = taskList.filter((task) => task.createdMonth === selectedMonthKey);
-    const totalTrackedTasks = activeInMonth.length
-      + completedList.filter((task) => task.createdMonth === selectedMonthKey).length;
-    const categoryCounts = completedInMonth.reduce<Record<string, number>>((counts, task) => {
-      counts[task.category] = (counts[task.category] ?? 0) + 1;
-      return counts;
-    }, {});
-    const monthlyCompletionCounts = getYearMonthKeys(analyticsYear, analyticsHalf).map((month) => {
-      const completed = completedList.filter((task) => task.completedMonth === month.key).length;
-      const total = taskList.filter((task) => task.createdMonth === month.key).length
-        + completedList.filter((task) => task.createdMonth === month.key).length;
+    const completedInMonth = completedList.filter(
+      (task) => task.completedMonth === selectedMonthKey,
+    );
+    const activeInMonth = taskList.filter(
+      (task) => task.createdMonth === selectedMonthKey,
+    );
+    const totalTrackedTasks =
+      activeInMonth.length +
+      completedList.filter((task) => task.createdMonth === selectedMonthKey)
+        .length;
+    const categoryCounts = completedInMonth.reduce<Record<string, number>>(
+      (counts, task) => {
+        counts[task.category] = (counts[task.category] ?? 0) + 1;
+        return counts;
+      },
+      {},
+    );
+    const monthlyCompletionCounts = getYearMonthKeys(
+      analyticsYear,
+      analyticsHalf,
+    ).map((month) => {
+      const completed = completedList.filter(
+        (task) => task.completedMonth === month.key,
+      ).length;
+      const total =
+        taskList.filter((task) => task.createdMonth === month.key).length +
+        completedList.filter((task) => task.createdMonth === month.key).length;
 
       return {
         ...month,
@@ -808,7 +939,8 @@ export default function Page() {
           : Math.round((completedInMonth.length / totalTrackedTasks) * 100),
       completedThisMonth: completedInMonth.length,
       activeThisMonth: activeInMonth.length,
-      completedToday: completedList.filter((task) => task.group === "Today").length,
+      completedToday: completedList.filter((task) => task.group === "Today")
+        .length,
       categoryCounts,
       maxCategoryCount: Math.max(1, ...Object.values(categoryCounts)),
       monthlyCompletionCounts,
@@ -816,9 +948,14 @@ export default function Page() {
   }, [analyticsHalf, analyticsMonth, analyticsYear, completedList, taskList]);
 
   const exportMonthlyReport = () => {
-    const monthLabel = analyticsMonth.toLocaleDateString("en-US", { month: "long", year: "numeric" });
+    const monthLabel = analyticsMonth.toLocaleDateString("en-US", {
+      month: "long",
+      year: "numeric",
+    });
     const monthKey = `${analyticsMonth.getFullYear()}-${String(analyticsMonth.getMonth() + 1).padStart(2, "0")}`;
-    const completedTasks = completedList.filter((task) => task.completedMonth === monthKey);
+    const completedTasks = completedList.filter(
+      (task) => task.completedMonth === monthKey,
+    );
     const document = new jsPDF();
     const pageWidth = document.internal.pageSize.getWidth();
 
@@ -859,7 +996,9 @@ export default function Page() {
     document.text("Completed by category", 18, y);
     y += 10;
     Object.entries(analytics.categoryCounts).forEach(([category, count]) => {
-      const percentage = Math.round((count / Math.max(1, analytics.completedThisMonth)) * 100);
+      const percentage = Math.round(
+        (count / Math.max(1, analytics.completedThisMonth)) * 100,
+      );
       document.setTextColor(65, 70, 77);
       document.setFontSize(10);
       document.text(category, 18, y);
@@ -867,7 +1006,15 @@ export default function Page() {
       document.setFillColor(231, 234, 238);
       document.roundedRect(18, y + 3, 160, 3, 1.5, 1.5, "F");
       document.setFillColor(0, 108, 73);
-      document.roundedRect(18, y + 3, Math.max(3, 160 * percentage / 100), 3, 1.5, 1.5, "F");
+      document.roundedRect(
+        18,
+        y + 3,
+        Math.max(3, (160 * percentage) / 100),
+        3,
+        1.5,
+        1.5,
+        "F",
+      );
       y += 13;
     });
 
@@ -900,20 +1047,36 @@ export default function Page() {
     const completedTasksThisMonth = completedList.filter((task) => {
       if (!task.completedAtExact) return false;
       const completedAt = new Date(task.completedAtExact);
-      return !Number.isNaN(completedAt.getTime()) && completedAt.getFullYear() === year && completedAt.getMonth() === month;
+      return (
+        !Number.isNaN(completedAt.getTime()) &&
+        completedAt.getFullYear() === year &&
+        completedAt.getMonth() === month
+      );
     });
-    const completedTasksByDate = completedTasksThisMonth.reduce<Record<string, string[]>>((tasksByDate, task) => {
+    const completedTasksByDate = completedTasksThisMonth.reduce<
+      Record<string, string[]>
+    >((tasksByDate, task) => {
       if (!task.completedAtExact) return tasksByDate;
       const completedAt = new Date(task.completedAtExact);
       const dateKey = getLocalDateKey(completedAt);
       tasksByDate[dateKey] = [...(tasksByDate[dateKey] ?? []), task.title];
       return tasksByDate;
     }, {});
-    const totalTasksThisMonth = taskList.filter((task) => task.createdMonth === `${year}-${String(month + 1).padStart(2, "0")}`).length
-      + completedList.filter((task) => task.createdMonth === `${year}-${String(month + 1).padStart(2, "0")}`).length;
+    const totalTasksThisMonth =
+      taskList.filter(
+        (task) =>
+          task.createdMonth === `${year}-${String(month + 1).padStart(2, "0")}`,
+      ).length +
+      completedList.filter(
+        (task) =>
+          task.createdMonth === `${year}-${String(month + 1).padStart(2, "0")}`,
+      ).length;
 
     return {
-      label: currentTime.toLocaleDateString("en-US", { month: "long", year: "numeric" }),
+      label: currentTime.toLocaleDateString("en-US", {
+        month: "long",
+        year: "numeric",
+      }),
       completedTaskCount: completedTasksThisMonth.length,
       totalTaskCount: totalTasksThisMonth,
       completedDayCount: Object.keys(completedTasksByDate).length,
@@ -934,7 +1097,8 @@ export default function Page() {
     };
   }, [completedList, currentTime, taskList]);
   const selectedCalendarTasks = selectedCalendarDay
-    ? currentMonthCalendar.days.find((day) => day?.key === selectedCalendarDay)?.taskTitles ?? []
+    ? (currentMonthCalendar.days.find((day) => day?.key === selectedCalendarDay)
+        ?.taskTitles ?? [])
     : [];
   const focusProgress = analytics.completionRate;
   const taskCalendar = useMemo(() => {
@@ -943,30 +1107,46 @@ export default function Page() {
     const monthKey = `${year}-${String(month + 1).padStart(2, "0")}`;
     const firstDayOffset = (new Date(year, month, 1).getDay() + 6) % 7;
     const daysInMonth = new Date(year, month + 1, 0).getDate();
-    const tasksByDate = taskList.reduce<Record<string, number>>((counts, task) => {
-      let dateKey = task.date;
-      if (task.date === "Today" || task.date === "Tomorrow" || task.date === "Yesterday") {
-        const relativeDate = new Date(currentTime);
-        const dayOffset = task.date === "Tomorrow" ? 1 : task.date === "Yesterday" ? -1 : 0;
-        relativeDate.setDate(relativeDate.getDate() + dayOffset);
-        dateKey = getLocalDateKey(relativeDate);
-      }
+    const tasksByDate = taskList.reduce<Record<string, number>>(
+      (counts, task) => {
+        let dateKey = task.date;
+        if (
+          task.date === "Today" ||
+          task.date === "Tomorrow" ||
+          task.date === "Yesterday"
+        ) {
+          const relativeDate = new Date(currentTime);
+          const dayOffset =
+            task.date === "Tomorrow" ? 1 : task.date === "Yesterday" ? -1 : 0;
+          relativeDate.setDate(relativeDate.getDate() + dayOffset);
+          dateKey = getLocalDateKey(relativeDate);
+        }
 
-      if (dateKey.startsWith(monthKey)) {
-        counts[dateKey] = (counts[dateKey] ?? 0) + 1;
-      }
-      return counts;
-    }, {});
+        if (dateKey.startsWith(monthKey)) {
+          counts[dateKey] = (counts[dateKey] ?? 0) + 1;
+        }
+        return counts;
+      },
+      {},
+    );
 
     return {
-      label: taskCalendarMonth.toLocaleDateString("en-US", { month: "long", year: "numeric" }),
+      label: taskCalendarMonth.toLocaleDateString("en-US", {
+        month: "long",
+        year: "numeric",
+      }),
       days: [
         ...Array.from({ length: firstDayOffset }, () => null),
         ...Array.from({ length: daysInMonth }, (_, index) => {
           const day = index + 1;
           const date = new Date(year, month, day);
           const key = getLocalDateKey(date);
-          return { day, key, taskCount: tasksByDate[key] ?? 0, isToday: key === getLocalDateKey(currentTime) };
+          return {
+            day,
+            key,
+            taskCount: tasksByDate[key] ?? 0,
+            isToday: key === getLocalDateKey(currentTime),
+          };
         }),
       ],
     };
@@ -979,7 +1159,13 @@ export default function Page() {
   };
 
   return (
-    <div className={isDarkMode ? "app-dark min-h-screen bg-[#101426] text-[#f4f7ff]" : "min-h-screen bg-[#f7f9fb] text-[#191c1e]"}>
+    <div
+      className={
+        isDarkMode
+          ? "app-dark min-h-screen bg-[#101426] text-[#f4f7ff]"
+          : "min-h-screen bg-[#f7f9fb] text-[#191c1e]"
+      }
+    >
       <header className="fixed inset-x-0 top-0 z-50 border-b border-black/5 bg-[#f7f9fb]/80 backdrop-blur-xl">
         <div className="mx-auto flex h-16 max-w-[480px] items-center justify-between px-5">
           <div className="flex items-center gap-3">
@@ -1007,7 +1193,11 @@ export default function Page() {
                         : "Using local storage"
               }
             >
-              {syncStatus === "synced" ? "Synced" : syncStatus === "loading" ? "Syncing..." : "Offline"}
+              {syncStatus === "synced"
+                ? "Synced"
+                : syncStatus === "loading"
+                  ? "Syncing..."
+                  : "Offline"}
             </span>
           </div>
           <div className="flex items-center gap-2">
@@ -1029,21 +1219,32 @@ export default function Page() {
               {isNotificationsOpen && (
                 <div className="notification-popover absolute right-0 top-11 z-40 w-64 rounded-xl border border-[#e6e8ea] bg-white p-3 shadow-[0_10px_24px_rgba(25,28,30,0.14)]">
                   <div className="flex items-center justify-between">
-                    <h2 className="notification-heading text-[13px] font-semibold text-[#191c1e]">Notifications</h2>
+                    <h2 className="notification-heading text-[13px] font-semibold text-[#191c1e]">
+                      Notifications
+                    </h2>
                     <span className="notification-overdue-count text-[10px] font-medium text-[#ba1a1a]">
                       {overdueTasks.length} overdue
                     </span>
                   </div>
                   {overdueTasks.length === 0 ? (
-                    <p className="notification-empty mt-3 text-[12px] text-[#77767e]">You have no missed deadlines.</p>
+                    <p className="notification-empty mt-3 text-[12px] text-[#77767e]">
+                      You have no missed deadlines.
+                    </p>
                   ) : (
                     <div className="mt-2 flex max-h-56 flex-col gap-2 overflow-y-auto">
                       {overdueTasks.map((task) => (
-                        <div key={task.id} className="notification-item rounded-lg bg-[#ffdad6]/40 p-2">
-                          <p className="notification-task-title text-[12px] font-semibold leading-tight text-[#191c1e]">{task.title}</p>
+                        <div
+                          key={task.id}
+                          className="notification-item rounded-lg bg-[#ffdad6]/40 p-2"
+                        >
+                          <p className="notification-task-title text-[12px] font-semibold leading-tight text-[#191c1e]">
+                            {task.title}
+                          </p>
                           <p className="notification-deadline mt-1 text-[10px] text-[#ba1a1a]">
                             Missed deadline: {formatDeadline(task.date)}
-                            {task.deadlineTime ? ` at ${formatDeadlineTime(task.deadlineTime)}` : ""}
+                            {task.deadlineTime
+                              ? ` at ${formatDeadlineTime(task.deadlineTime)}`
+                              : ""}
                           </p>
                         </div>
                       ))}
@@ -1054,7 +1255,9 @@ export default function Page() {
             </div>
             <button
               type="button"
-              aria-label={isDarkMode ? "Switch to light mode" : "Switch to dark mode"}
+              aria-label={
+                isDarkMode ? "Switch to light mode" : "Switch to dark mode"
+              }
               onClick={() => setIsDarkMode((darkMode) => !darkMode)}
               className={[
                 "rounded-full border p-2 transition-colors",
@@ -1063,138 +1266,166 @@ export default function Page() {
                   : "border-[#c7cbd0] bg-white text-[#080c21] hover:bg-[#f2f4f6]",
               ].join(" ")}
             >
-              {isDarkMode ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+              {isDarkMode ? (
+                <Sun className="h-4 w-4" />
+              ) : (
+                <Moon className="h-4 w-4" />
+              )}
             </button>
           </div>
         </div>
       </header>
 
       <main className="mx-auto flex min-h-screen w-full max-w-[480px] flex-col bg-[#f7f9fb] px-5 pb-32 pt-20">
-        {showDeletedTasks && (activeTab === "done" || activeTab === "analytics") && (
-          <div className="recently-deleted-page fixed inset-0 z-[60] overflow-y-auto bg-[#f7f9fb] px-4 pb-28 pt-4">
-            <div className="mx-auto flex w-full max-w-[480px] flex-col gap-3">
-              <button
-                type="button"
-                onClick={closeDeletedTasks}
-                className="recently-deleted-back flex w-fit items-center gap-1 rounded-md px-1.5 py-1 text-[12px] font-semibold text-[#46464d] hover:bg-[#eceef0]"
-              >
-                <ChevronLeft className="h-3.5 w-3.5" />
-                Back to {activeTab === "analytics" ? "Analytics" : "Done"}
-              </button>
-              <div className="recently-deleted-card rounded-xl bg-white p-4 shadow-sm">
-                <div className="flex items-center justify-between">
-                  <div className="min-w-0">
-                    <h2 className="recently-deleted-title text-[18px] font-semibold text-[#191c1e]">Recently deleted</h2>
-                    <p className="recently-deleted-description mt-1 max-w-[180px] text-[11px] leading-relaxed text-[#77767e]">
-                      Tasks are permanently deleted after 30 days.
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={toggleAllDeletedTasks}
-                    disabled={retainedDeletedList.length === 0}
-                    className="recently-deleted-select-all inline-flex shrink-0 items-center gap-1 rounded-md border border-[#d8dce0] px-2 py-1.5 text-[10px] font-semibold text-[#46464d] hover:bg-[#f2f4f6] disabled:cursor-not-allowed disabled:opacity-40"
-                  >
-                    {allDeletedSelected ? "Unselect all" : "Select all"}
-                  </button>
-                </div>
-                {retainedDeletedList.length === 0 ? (
-                  <p className="mt-5 text-center text-[12px] text-[#77767e]">No recently deleted tasks.</p>
-                ) : (
-                  <div className="mt-4 flex flex-col gap-2">
-                    {retainedDeletedList.map((task) => {
-                      const daysLeft = Math.max(
-                        0,
-                        30 - Math.ceil((currentTime.getTime() - new Date(task.deletedAt).getTime()) / 86400000),
-                      );
-                      return (
-                        <div key={task.id} className="recently-deleted-item flex items-center gap-2 rounded-lg bg-[#f2f4f6] p-2.5">
-                          <button
-                            type="button"
-                            role="checkbox"
-                            aria-label={`Select ${task.title}`}
-                            aria-checked={selectedDeletedIds.includes(task.id)}
-                            onClick={() => toggleDeletedTask(task.id)}
-                            className={[
-                              "flex h-5 w-5 shrink-0 items-center justify-center rounded-full border transition-colors",
-                              selectedDeletedIds.includes(task.id)
-                                ? "border-[#006c49] bg-[#006c49] text-white"
-                                : "border-[#c7cbd0] bg-white text-transparent hover:border-[#006c49] hover:bg-[#6cf8bb]/30",
-                            ].join(" ")}
-                          >
-                            <Check className="h-3 w-3" />
-                          </button>
-                          <div className="min-w-0 flex-1">
-                            <p className="recently-deleted-task-title break-words text-[12px] font-semibold leading-snug text-[#191c1e]">{task.title}</p>
-                            <p className="recently-deleted-expiry mt-1 text-[9px] text-[#ba1a1a]">
-                              Permanently deleted in {daysLeft} day{daysLeft === 1 ? "" : "s"}
-                            </p>
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() => handleRestoreDeleted(task.id)}
-                            className="recently-deleted-restore ml-auto shrink-0 rounded-md bg-[#006c49] px-2.5 py-1.5 text-[10px] font-semibold text-white hover:bg-[#005236]"
-                          >
-                            Restore
-                          </button>
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
-            </div>
-            {selectedDeletedCount > 0 && (
-              <div className="fixed bottom-4 left-4 right-4 z-[70] mx-auto flex w-auto max-w-[448px] items-center justify-between gap-3 rounded-xl border border-[#e6e8ea] bg-white/95 p-3 shadow-[0_10px_28px_rgba(25,28,30,0.16)] backdrop-blur">
-                <span className="text-[11px] font-semibold text-[#191c1e]">
-                  {selectedDeletedCount} selected
-                </span>
+        {showDeletedTasks &&
+          (activeTab === "done" || activeTab === "analytics") && (
+            <div className="recently-deleted-page fixed inset-0 z-[60] overflow-y-auto bg-[#f7f9fb] px-4 pb-28 pt-4">
+              <div className="mx-auto flex w-full max-w-[480px] flex-col gap-3">
                 <button
                   type="button"
-                  onClick={() => setIsDeleteAllConfirmOpen(true)}
-                  className="destructive-delete-button inline-flex items-center gap-1 rounded-md bg-[#ba1a1a] px-3 py-2 text-[10px] font-semibold text-white hover:bg-[#9b1515]"
+                  onClick={closeDeletedTasks}
+                  className="recently-deleted-back flex w-fit items-center gap-1 rounded-md px-1.5 py-1 text-[12px] font-semibold text-[#46464d] hover:bg-[#eceef0]"
                 >
-                  <Trash2 className="h-3 w-3" />
-                  Delete selected
+                  <ChevronLeft className="h-3.5 w-3.5" />
+                  Back to {activeTab === "analytics" ? "Analytics" : "Done"}
                 </button>
-              </div>
-            )}
-            {isDeleteAllConfirmOpen && selectedDeletedCount > 0 && (
-              <div className="modal-backdrop fixed inset-0 z-[80] flex items-center justify-center bg-[#080c21]/35 px-5">
-                <div className="w-full max-w-[340px] rounded-xl bg-white p-5 shadow-[0_16px_40px_rgba(25,28,30,0.2)]">
-                  <p className="text-[15px] font-semibold text-[#191c1e]">
-                    Are you sure you want to delete {selectedDeletedCount} task
-                    {selectedDeletedCount === 1 ? "" : "s"}?
-                  </p>
-                  <p className="mt-2 text-[12px] leading-relaxed text-[#77767e]">
-                    This action permanently removes the selected tasks and cannot be undone.
-                  </p>
-                  <div className="mt-5 flex justify-end gap-2">
+                <div className="recently-deleted-card rounded-xl bg-white p-4 shadow-sm">
+                  <div className="flex items-center justify-between">
+                    <div className="min-w-0">
+                      <h2 className="recently-deleted-title text-[18px] font-semibold text-[#191c1e]">
+                        Recently deleted
+                      </h2>
+                      <p className="recently-deleted-description mt-1 max-w-[180px] text-[11px] leading-relaxed text-[#77767e]">
+                        Tasks are permanently deleted after 30 days.
+                      </p>
+                    </div>
                     <button
                       type="button"
-                      onClick={() => setIsDeleteAllConfirmOpen(false)}
-                      className="rounded-md px-3 py-2 text-[11px] font-semibold text-[#46464d] hover:bg-[#eceef0]"
+                      onClick={toggleAllDeletedTasks}
+                      disabled={retainedDeletedList.length === 0}
+                      className="recently-deleted-select-all inline-flex shrink-0 items-center gap-1 rounded-md border border-[#d8dce0] px-2 py-1.5 text-[10px] font-semibold text-[#46464d] hover:bg-[#f2f4f6] disabled:cursor-not-allowed disabled:opacity-40"
                     >
-                      No
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const selectedIds = new Set(selectedDeletedIds);
-                        setDeletedList((previous) => previous.filter((task) => !selectedIds.has(task.id)));
-                        setSelectedDeletedIds([]);
-                        setIsDeleteAllConfirmOpen(false);
-                      }}
-                      className="destructive-delete-button rounded-md bg-[#ba1a1a] px-3 py-2 text-[11px] font-semibold text-white hover:bg-[#9b1515]"
-                    >
-                      Yes, delete selected
+                      {allDeletedSelected ? "Unselect all" : "Select all"}
                     </button>
                   </div>
+                  {retainedDeletedList.length === 0 ? (
+                    <p className="mt-5 text-center text-[12px] text-[#77767e]">
+                      No recently deleted tasks.
+                    </p>
+                  ) : (
+                    <div className="mt-4 flex flex-col gap-2">
+                      {retainedDeletedList.map((task) => {
+                        const daysLeft = Math.max(
+                          0,
+                          30 -
+                            Math.ceil(
+                              (currentTime.getTime() -
+                                new Date(task.deletedAt).getTime()) /
+                                86400000,
+                            ),
+                        );
+                        return (
+                          <div
+                            key={task.id}
+                            className="recently-deleted-item flex items-center gap-2 rounded-lg bg-[#f2f4f6] p-2.5"
+                          >
+                            <button
+                              type="button"
+                              role="checkbox"
+                              aria-label={`Select ${task.title}`}
+                              aria-checked={selectedDeletedIds.includes(
+                                task.id,
+                              )}
+                              onClick={() => toggleDeletedTask(task.id)}
+                              className={[
+                                "flex h-5 w-5 shrink-0 items-center justify-center rounded-full border transition-colors",
+                                selectedDeletedIds.includes(task.id)
+                                  ? "border-[#006c49] bg-[#006c49] text-white"
+                                  : "border-[#c7cbd0] bg-white text-transparent hover:border-[#006c49] hover:bg-[#6cf8bb]/30",
+                              ].join(" ")}
+                            >
+                              <Check className="h-3 w-3" />
+                            </button>
+                            <div className="min-w-0 flex-1">
+                              <p className="recently-deleted-task-title break-words text-[12px] font-semibold leading-snug text-[#191c1e]">
+                                {task.title}
+                              </p>
+                              <p className="recently-deleted-expiry mt-1 text-[9px] text-[#ba1a1a]">
+                                Permanently deleted in {daysLeft} day
+                                {daysLeft === 1 ? "" : "s"}
+                              </p>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => handleRestoreDeleted(task.id)}
+                              className="recently-deleted-restore ml-auto shrink-0 rounded-md bg-[#006c49] px-2.5 py-1.5 text-[10px] font-semibold text-white hover:bg-[#005236]"
+                            >
+                              Restore
+                            </button>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
                 </div>
               </div>
-            )}
-          </div>
-        )}
+              {selectedDeletedCount > 0 && (
+                <div className="fixed bottom-4 left-4 right-4 z-[70] mx-auto flex w-auto max-w-[448px] items-center justify-between gap-3 rounded-xl border border-[#e6e8ea] bg-white/95 p-3 shadow-[0_10px_28px_rgba(25,28,30,0.16)] backdrop-blur">
+                  <span className="text-[11px] font-semibold text-[#191c1e]">
+                    {selectedDeletedCount} selected
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setIsDeleteAllConfirmOpen(true)}
+                    className="destructive-delete-button inline-flex items-center gap-1 rounded-md bg-[#ba1a1a] px-3 py-2 text-[10px] font-semibold text-white hover:bg-[#9b1515]"
+                  >
+                    <Trash2 className="h-3 w-3" />
+                    Delete selected
+                  </button>
+                </div>
+              )}
+              {isDeleteAllConfirmOpen && selectedDeletedCount > 0 && (
+                <div className="modal-backdrop fixed inset-0 z-[80] flex items-center justify-center bg-[#080c21]/35 px-5">
+                  <div className="w-full max-w-[340px] rounded-xl bg-white p-5 shadow-[0_16px_40px_rgba(25,28,30,0.2)]">
+                    <p className="text-[15px] font-semibold text-[#191c1e]">
+                      Are you sure you want to delete {selectedDeletedCount}{" "}
+                      task
+                      {selectedDeletedCount === 1 ? "" : "s"}?
+                    </p>
+                    <p className="mt-2 text-[12px] leading-relaxed text-[#77767e]">
+                      This action permanently removes the selected tasks and
+                      cannot be undone.
+                    </p>
+                    <div className="mt-5 flex justify-end gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setIsDeleteAllConfirmOpen(false)}
+                        className="rounded-md px-3 py-2 text-[11px] font-semibold text-[#46464d] hover:bg-[#eceef0]"
+                      >
+                        No
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const selectedIds = new Set(selectedDeletedIds);
+                          setDeletedList((previous) =>
+                            previous.filter(
+                              (task) => !selectedIds.has(task.id),
+                            ),
+                          );
+                          setSelectedDeletedIds([]);
+                          setIsDeleteAllConfirmOpen(false);
+                        }}
+                        className="destructive-delete-button rounded-md bg-[#ba1a1a] px-3 py-2 text-[11px] font-semibold text-white hover:bg-[#9b1515]"
+                      >
+                        Yes, delete selected
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
         {doneActionConfirm && (
           <div
             className="modal-backdrop fixed inset-0 z-[80] flex items-center justify-center bg-[#080c21]/35 px-5"
@@ -1206,7 +1437,9 @@ export default function Page() {
               onClick={(event) => event.stopPropagation()}
             >
               <p className="text-[15px] font-semibold text-[#191c1e]">
-                {doneActionConfirm.action === "restore" ? "Restore this task?" : "Delete this task permanently?"}
+                {doneActionConfirm.action === "restore"
+                  ? "Restore this task?"
+                  : "Delete this task permanently?"}
               </p>
               <p className="mt-2 text-[12px] leading-relaxed text-[#77767e]">
                 {doneActionConfirm.action === "restore"
@@ -1239,14 +1472,24 @@ export default function Page() {
         )}
         {activeTab !== "done" ? (
           <div className="flex flex-col gap-5">
-            <div className={activeTab === "analytics" ? "hidden" : "flex items-center justify-between rounded-xl bg-[#f2f4f6] px-4 py-3 shadow-sm"}>
+            <div
+              className={
+                activeTab === "analytics"
+                  ? "hidden"
+                  : "flex items-center justify-between rounded-xl bg-[#f2f4f6] px-4 py-3 shadow-sm"
+              }
+            >
               <div className="flex min-w-0 items-center gap-3">
                 <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#6cf8bb] text-[#00714d]">
                   <Bolt className="h-[18px] w-[18px]" />
                 </div>
                 <div className="min-w-0">
-                  <div id="task-counter" className="truncate text-[18px] font-semibold tracking-[-0.01em] text-[#191c1e]">
-                    {remaining} {remaining === 1 ? "task" : "tasks"} remaining today
+                  <div
+                    id="task-counter"
+                    className="truncate text-[18px] font-semibold tracking-[-0.01em] text-[#191c1e]"
+                  >
+                    {remaining} {remaining === 1 ? "task" : "tasks"} remaining
+                    today
                   </div>
                   <div className="text-[11px] font-medium tracking-[0.02em] text-[#46464d]">
                     {focusProgress}% on track · Live focus flow
@@ -1255,7 +1498,15 @@ export default function Page() {
               </div>
               <div className="relative flex h-9 w-9 shrink-0 items-center justify-center">
                 <svg className="h-9 w-9 -rotate-90" viewBox="0 0 36 36">
-                  <circle cx="18" cy="18" r="14" stroke="currentColor" strokeWidth="3" fill="none" className="text-[#e0e3e5]" />
+                  <circle
+                    cx="18"
+                    cy="18"
+                    r="14"
+                    stroke="currentColor"
+                    strokeWidth="3"
+                    fill="none"
+                    className="text-[#e0e3e5]"
+                  />
                   <circle
                     cx="18"
                     cy="18"
@@ -1280,7 +1531,13 @@ export default function Page() {
               </div>
             </div>
 
-            <div className={activeTab === "analytics" ? "hidden" : "rounded-xl bg-white p-4 shadow-sm"}>
+            <div
+              className={
+                activeTab === "analytics"
+                  ? "hidden"
+                  : "rounded-xl bg-white p-4 shadow-sm"
+              }
+            >
               {!isAddFormOpen ? (
                 <button
                   type="button"
@@ -1303,104 +1560,151 @@ export default function Page() {
                       }}
                       className="flex flex-col gap-3"
                     >
-                  <div className="flex items-center justify-between">
-                    <h2 className="text-[16px] font-semibold text-[#191c1e]">
-                      {editingTaskId === null ? "Add new task" : "Edit task"}
-                    </h2>
-                    {editingTaskId !== null && (
-                      <span className="text-[11px] text-[#77767e]">Update task details</span>
-                    )}
-                  </div>
-                  <div>
-                    <label htmlFor="new-task-name" className="mb-1 block text-[11px] font-semibold text-[#46464d]">
-                      Task name
-                    </label>
-                    <input
-                      id="new-task-name"
-                      autoFocus
-                      required
-                      className="w-full rounded-lg bg-[#f2f4f6] px-3 py-2.5 text-[14px] text-[#191c1e] placeholder:text-[#77767e] focus:outline-none focus:ring-2 focus:ring-[#6cf8bb]"
-                      placeholder="What needs to get done?"
-                      type="text"
-                      value={quickInput}
-                      onChange={(event) => setQuickInput(event.target.value)}
-                    />
-                  </div>
-                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                    <div>
-                      <label htmlFor="new-task-deadline" className="mb-1 block text-[11px] font-semibold text-[#46464d]">
-                        Deadline <span className="font-normal text-[#77767e]">(optional)</span>
-                      </label>
-                      <input
-                        id="new-task-deadline"
-                        className="w-full rounded-lg bg-[#f2f4f6] px-3 py-2.5 text-[12px] text-[#191c1e] focus:outline-none focus:ring-2 focus:ring-[#6cf8bb]"
-                        type="date"
-                        value={newTaskDeadline}
-                        onChange={(event) => setNewTaskDeadline(event.target.value)}
-                      />
-                    </div>
-                    <div>
-                      <label htmlFor="new-task-deadline-time" className="mb-1 block text-[11px] font-semibold text-[#46464d]">
-                        Time <span className="font-normal text-[#77767e]">(optional)</span>
-                      </label>
-                      <input
-                        id="new-task-deadline-time"
-                        className="w-full rounded-lg bg-[#f2f4f6] px-3 py-2.5 text-[12px] text-[#191c1e] focus:outline-none focus:ring-2 focus:ring-[#6cf8bb]"
-                        type="time"
-                        value={newTaskDeadlineTime}
-                        onChange={(event) => setNewTaskDeadlineTime(event.target.value)}
-                      />
-                    </div>
-                    <div>
-                      <label htmlFor="new-task-type" className="mb-1 block text-[11px] font-semibold text-[#46464d]">
-                        Type <span className="font-normal text-[#77767e]">(optional)</span>
-                      </label>
-                      <select
-                        id="new-task-type"
-                        className="w-full rounded-lg bg-[#f2f4f6] px-3 py-2.5 text-[12px] text-[#191c1e] focus:outline-none focus:ring-2 focus:ring-[#6cf8bb]"
-                        value={newTaskType}
-                        onChange={(event) => setNewTaskType(event.target.value as Category | "")}
-                      >
-                        <option value="">Choose type</option>
-                        <option value="Work">Work</option>
-                        <option value="Personal">Personal</option>
-                        <option value="People">People</option>
-                        <option value="Strategy">Strategy</option>
-                        <option value="Audit">Audit</option>
-                        <option value="Maintenance">Maintenance</option>
-                      </select>
-                    </div>
-                    <div>
-                      <label htmlFor="new-task-priority" className="mb-1 block text-[11px] font-semibold text-[#46464d]">
-                        Priority <span className="font-normal text-[#77767e]">(optional)</span>
-                      </label>
-                      <select
-                        id="new-task-priority"
-                        className="w-full rounded-lg bg-[#f2f4f6] px-3 py-2.5 text-[12px] text-[#191c1e] focus:outline-none focus:ring-2 focus:ring-[#6cf8bb]"
-                        value={newTaskPriority}
-                        onChange={(event) => setNewTaskPriority(event.target.value as Priority | "")}
-                      >
-                        <option value="">Choose priority</option>
-                        <option value="High">High</option>
-                        <option value="Low">Low</option>
-                      </select>
-                    </div>
-                  </div>
-                  <div className="flex justify-end gap-2">
-                    <button
-                      type="button"
-                      onClick={resetTaskForm}
-                      className="cancel-task-button rounded-lg px-3 py-2 text-[12px] font-medium text-[#46464d] hover:bg-[#f2f4f6]"
-                    >
-                      Cancel
-                    </button>
-                    <button
-                      type="submit"
-                      className="save-task-button rounded-lg bg-[#006c49] px-4 py-2 text-[12px] font-semibold text-white hover:bg-[#005236]"
-                    >
-                      {editingTaskId === null ? "Save task" : "Save changes"}
-                    </button>
-                  </div>
+                      <div className="flex items-center justify-between">
+                        <h2 className="text-[16px] font-semibold text-[#191c1e]">
+                          {editingTaskId === null
+                            ? "Add new task"
+                            : "Edit task"}
+                        </h2>
+                        {editingTaskId !== null && (
+                          <span className="text-[11px] text-[#77767e]">
+                            Update task details
+                          </span>
+                        )}
+                      </div>
+                      <div>
+                        <label
+                          htmlFor="new-task-name"
+                          className="mb-1 block text-[11px] font-semibold text-[#46464d]"
+                        >
+                          Task name
+                        </label>
+                        <input
+                          id="new-task-name"
+                          autoFocus
+                          required
+                          className="w-full rounded-lg bg-[#f2f4f6] px-3 py-2.5 text-[14px] text-[#191c1e] placeholder:text-[#77767e] focus:outline-none focus:ring-2 focus:ring-[#6cf8bb]"
+                          placeholder="What needs to get done?"
+                          type="text"
+                          value={quickInput}
+                          onChange={(event) =>
+                            setQuickInput(event.target.value)
+                          }
+                        />
+                      </div>
+                      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                        <div>
+                          <label
+                            htmlFor="new-task-deadline"
+                            className="mb-1 block text-[11px] font-semibold text-[#46464d]"
+                          >
+                            Deadline{" "}
+                            <span className="font-normal text-[#77767e]">
+                              (optional)
+                            </span>
+                          </label>
+                          <input
+                            id="new-task-deadline"
+                            className="w-full rounded-lg bg-[#f2f4f6] px-3 py-2.5 text-[12px] text-[#191c1e] focus:outline-none focus:ring-2 focus:ring-[#6cf8bb]"
+                            type="date"
+                            value={newTaskDeadline}
+                            onChange={(event) =>
+                              setNewTaskDeadline(event.target.value)
+                            }
+                          />
+                        </div>
+                        <div>
+                          <label
+                            htmlFor="new-task-deadline-time"
+                            className="mb-1 block text-[11px] font-semibold text-[#46464d]"
+                          >
+                            Time{" "}
+                            <span className="font-normal text-[#77767e]">
+                              (optional)
+                            </span>
+                          </label>
+                          <input
+                            id="new-task-deadline-time"
+                            className="w-full rounded-lg bg-[#f2f4f6] px-3 py-2.5 text-[12px] text-[#191c1e] focus:outline-none focus:ring-2 focus:ring-[#6cf8bb]"
+                            type="time"
+                            value={newTaskDeadlineTime}
+                            onChange={(event) =>
+                              setNewTaskDeadlineTime(event.target.value)
+                            }
+                          />
+                        </div>
+                        <div>
+                          <label
+                            htmlFor="new-task-type"
+                            className="mb-1 block text-[11px] font-semibold text-[#46464d]"
+                          >
+                            Type{" "}
+                            <span className="font-normal text-[#77767e]">
+                              (optional)
+                            </span>
+                          </label>
+                          <select
+                            id="new-task-type"
+                            className="w-full rounded-lg bg-[#f2f4f6] px-3 py-2.5 text-[12px] text-[#191c1e] focus:outline-none focus:ring-2 focus:ring-[#6cf8bb]"
+                            value={newTaskType}
+                            onChange={(event) =>
+                              setNewTaskType(
+                                event.target.value as Category | "",
+                              )
+                            }
+                          >
+                            <option value="">Choose type</option>
+                            <option value="Work">Work</option>
+                            <option value="Personal">Personal</option>
+                            <option value="People">People</option>
+                            <option value="Strategy">Strategy</option>
+                            <option value="Audit">Audit</option>
+                            <option value="Maintenance">Maintenance</option>
+                          </select>
+                        </div>
+                        <div>
+                          <label
+                            htmlFor="new-task-priority"
+                            className="mb-1 block text-[11px] font-semibold text-[#46464d]"
+                          >
+                            Priority{" "}
+                            <span className="font-normal text-[#77767e]">
+                              (optional)
+                            </span>
+                          </label>
+                          <select
+                            id="new-task-priority"
+                            className="w-full rounded-lg bg-[#f2f4f6] px-3 py-2.5 text-[12px] text-[#191c1e] focus:outline-none focus:ring-2 focus:ring-[#6cf8bb]"
+                            value={newTaskPriority}
+                            onChange={(event) =>
+                              setNewTaskPriority(
+                                event.target.value as Priority | "",
+                              )
+                            }
+                          >
+                            <option value="">Choose priority</option>
+                            <option value="High">High</option>
+                            <option value="Low">Low</option>
+                          </select>
+                        </div>
+                      </div>
+                      <div className="flex justify-end gap-2">
+                        <button
+                          type="button"
+                          onClick={resetTaskForm}
+                          className="cancel-task-button rounded-lg px-3 py-2 text-[12px] font-medium text-[#46464d] hover:bg-[#f2f4f6]"
+                        >
+                          Cancel
+                        </button>
+                        <button
+                          type="submit"
+                          className="save-task-button rounded-lg bg-[#006c49] px-4 py-2 text-[12px] font-semibold text-white hover:bg-[#005236]"
+                        >
+                          {editingTaskId === null
+                            ? "Save task"
+                            : "Save changes"}
+                        </button>
+                      </div>
                     </form>
                   </div>
                 </div>
@@ -1445,66 +1749,95 @@ export default function Page() {
                 {isTaskCalendarOpen && (
                   <>
                     <div className="mt-3 flex items-center justify-center gap-3">
-                  <button
-                    type="button"
-                    aria-label="Previous month"
-                    onClick={() =>
-                      setTaskCalendarMonth((month) => new Date(month.getFullYear(), month.getMonth() - 1, 1))
-                    }
-                    className="task-calendar-nav rounded p-1 text-[#46464d] transition-colors hover:bg-[#e6e8ea]"
-                  >
-                    <ChevronLeft className="h-4 w-4" />
-                  </button>
-                  <span className="min-w-32 text-center text-[12px] font-semibold text-[#191c1e]">
-                    {taskCalendar.label}
-                  </span>
-                  <button
-                    type="button"
-                    aria-label="Next month"
-                    onClick={() =>
-                      setTaskCalendarMonth((month) => new Date(month.getFullYear(), month.getMonth() + 1, 1))
-                    }
-                    className="task-calendar-nav rounded p-1 text-[#46464d] transition-colors hover:bg-[#e6e8ea]"
-                  >
-                    <ChevronRight className="h-4 w-4" />
-                  </button>
+                      <button
+                        type="button"
+                        aria-label="Previous month"
+                        onClick={() =>
+                          setTaskCalendarMonth(
+                            (month) =>
+                              new Date(
+                                month.getFullYear(),
+                                month.getMonth() - 1,
+                                1,
+                              ),
+                          )
+                        }
+                        className="task-calendar-nav rounded p-1 text-[#46464d] transition-colors hover:bg-[#e6e8ea]"
+                      >
+                        <ChevronLeft className="h-4 w-4" />
+                      </button>
+                      <span className="min-w-32 text-center text-[12px] font-semibold text-[#191c1e]">
+                        {taskCalendar.label}
+                      </span>
+                      <button
+                        type="button"
+                        aria-label="Next month"
+                        onClick={() =>
+                          setTaskCalendarMonth(
+                            (month) =>
+                              new Date(
+                                month.getFullYear(),
+                                month.getMonth() + 1,
+                                1,
+                              ),
+                          )
+                        }
+                        className="task-calendar-nav rounded p-1 text-[#46464d] transition-colors hover:bg-[#e6e8ea]"
+                      >
+                        <ChevronRight className="h-4 w-4" />
+                      </button>
                     </div>
                     <div className="mt-3 grid grid-cols-7 gap-1.5 text-center">
-                  {["M", "T", "W", "T", "F", "S", "S"].map((day, index) => (
-                    <span key={`${day}-${index}`} className="text-[9px] font-medium text-[#77767e]">
-                      {day}
-                    </span>
-                  ))}
-                  {taskCalendar.days.map((day, index) =>
-                    day ? (
-                      <div
-                        key={day.key}
-                        className={[
-                          "task-calendar-day flex min-h-9 flex-col items-center justify-center overflow-hidden rounded-md text-[11px] font-medium",
-                          day.isToday ? "current-task-calendar-day ring-2 ring-[#006c49] ring-inset" : "",
-                          day.taskCount > 0 ? "bg-[#f2f4f6] text-[#46464d]" : "text-[#77767e]",
-                        ].join(" ")}
-                      >
-                        <span>{day.day}</span>
-                        {day.taskCount > 0 && (
-                          <span
-                            className="mt-0.5 flex max-w-8 flex-wrap justify-center gap-0.5"
-                            aria-label={`${day.taskCount} tasks`}
+                      {["M", "T", "W", "T", "F", "S", "S"].map((day, index) => (
+                        <span
+                          key={`${day}-${index}`}
+                          className="text-[9px] font-medium text-[#77767e]"
+                        >
+                          {day}
+                        </span>
+                      ))}
+                      {taskCalendar.days.map((day, index) =>
+                        day ? (
+                          <div
+                            key={day.key}
+                            className={[
+                              "task-calendar-day flex min-h-9 flex-col items-center justify-center overflow-hidden rounded-md text-[11px] font-medium",
+                              day.isToday
+                                ? "current-task-calendar-day ring-2 ring-[#006c49] ring-inset"
+                                : "",
+                              day.taskCount > 0
+                                ? "bg-[#f2f4f6] text-[#46464d]"
+                                : "text-[#77767e]",
+                            ].join(" ")}
                           >
-                            {Array.from({ length: day.taskCount }, (_, dotIndex) => (
+                            <span>{day.day}</span>
+                            {day.taskCount > 0 && (
                               <span
-                                key={dotIndex}
-                                className="block shrink-0 rounded-full bg-[#006c49]"
-                                style={{ width: "6px", height: "6px", minWidth: "6px", minHeight: "6px" }}
-                              />
-                            ))}
-                          </span>
-                        )}
-                      </div>
-                    ) : (
-                      <div key={`empty-${index}`} aria-hidden="true" />
-                    ),
-                  )}
+                                className="mt-0.5 flex max-w-8 flex-wrap justify-center gap-0.5"
+                                aria-label={`${day.taskCount} tasks`}
+                              >
+                                {Array.from(
+                                  { length: day.taskCount },
+                                  (_, dotIndex) => (
+                                    <span
+                                      key={dotIndex}
+                                      className="block shrink-0 rounded-full bg-[#006c49]"
+                                      style={{
+                                        width: "6px",
+                                        height: "6px",
+                                        minWidth: "6px",
+                                        minHeight: "6px",
+                                      }}
+                                    />
+                                  ),
+                                )}
+                              </span>
+                            )}
+                          </div>
+                        ) : (
+                          <div key={`empty-${index}`} aria-hidden="true" />
+                        ),
+                      )}
                     </div>
                   </>
                 )}
@@ -1518,7 +1851,10 @@ export default function Page() {
                 >
                   <ChevronLeft className="h-4 w-4" />
                 </button>
-                <div ref={filterScrollRef} className="filter-scroll flex min-w-0 flex-1 gap-2 overflow-x-auto pb-1">
+                <div
+                  ref={filterScrollRef}
+                  className="filter-scroll flex min-w-0 flex-1 gap-2 overflow-x-auto pb-1"
+                >
                   {filters.map((filter) => (
                     <button
                       key={filter}
@@ -1594,11 +1930,22 @@ export default function Page() {
                           <h2 className="text-[18px] font-semibold leading-tight tracking-[-0.01em] text-[#191c1e]">
                             {task.title}
                           </h2>
-                          <div ref={openTaskMenuId === task.id ? taskMenuRef : undefined} className="relative shrink-0">
+                          <div
+                            ref={
+                              openTaskMenuId === task.id
+                                ? taskMenuRef
+                                : undefined
+                            }
+                            className="relative shrink-0"
+                          >
                             <button
                               type="button"
                               aria-label={`Actions for ${task.title}`}
-                              onClick={() => setOpenTaskMenuId((current) => (current === task.id ? null : task.id))}
+                              onClick={() =>
+                                setOpenTaskMenuId((current) =>
+                                  current === task.id ? null : task.id,
+                                )
+                              }
                               className={[
                                 "task-menu-trigger shrink-0 rounded-lg border p-1.5 transition-colors",
                                 openTaskMenuId === task.id
@@ -1632,7 +1979,9 @@ export default function Page() {
                         </div>
                         <div className="mt-1 flex items-center gap-1 text-[#46464d]">
                           <History className="h-[14px] w-[14px] text-[#595d76]" />
-                          <span className="text-[12px]">{formatCreatedAt(task.createdAt)}</span>
+                          <span className="text-[12px]">
+                            {formatCreatedAt(task.createdAt)}
+                          </span>
                         </div>
                       </div>
                     </div>
@@ -1642,10 +1991,14 @@ export default function Page() {
                           <span
                             className={[
                               "h-1.5 w-1.5 rounded-full",
-                              task.priority === "High" ? "bg-[#ba1a1a]" : "bg-[#006c49]",
+                              task.priority === "High"
+                                ? "bg-[#ba1a1a]"
+                                : "bg-[#006c49]",
                             ].join(" ")}
                           />
-                          {task.priority ? `${task.priority} Priority` : "No priority"}
+                          {task.priority
+                            ? `${task.priority} Priority`
+                            : "No priority"}
                         </span>
                         {task.category && (
                           <span className="inline-flex items-center gap-1 rounded-full bg-[#f2f4f6] px-2 py-1 text-[10px] font-medium text-[#46464d]">
@@ -1686,11 +2039,16 @@ export default function Page() {
                         <BarChart3 className="h-[14px] w-[14px]" />
                         Weekly overview
                       </span>
-                      <span className="text-[11px] text-[#c2c5e2]">Live data</span>
+                      <span className="text-[11px] text-[#c2c5e2]">
+                        Live data
+                      </span>
                     </div>
-                    <h2 className="mt-4 text-[28px] font-semibold tracking-[-0.03em]">Your momentum</h2>
+                    <h2 className="mt-4 text-[28px] font-semibold tracking-[-0.03em]">
+                      Your momentum
+                    </h2>
                     <p className="mt-1 max-w-[300px] text-[13px] text-[#dee1ff]">
-                      A clear view of your progress across active and completed tasks.
+                      A clear view of your progress across active and completed
+                      tasks.
                     </p>
                   </div>
                 </div>
@@ -1699,19 +2057,40 @@ export default function Page() {
                   <button
                     type="button"
                     aria-label="View previous month"
-                    onClick={() => setAnalyticsMonth((month) => new Date(month.getFullYear(), month.getMonth() - 1, 1))}
+                    onClick={() =>
+                      setAnalyticsMonth(
+                        (month) =>
+                          new Date(
+                            month.getFullYear(),
+                            month.getMonth() - 1,
+                            1,
+                          ),
+                      )
+                    }
                     className="analytics-month-nav rounded-full p-1.5 text-[#46464d] hover:bg-[#f2f4f6]"
                   >
                     <ChevronLeft className="h-4 w-4" />
                   </button>
                   <div className="flex items-center gap-1.5 rounded-full bg-[#f2f4f6] px-3 py-1.5 text-[14px] font-semibold text-[#191c1e]">
                     <CalendarDays className="h-4 w-4 text-[#006c49]" />
-                    {analyticsMonth.toLocaleDateString("en-US", { month: "long", year: "numeric" })}
+                    {analyticsMonth.toLocaleDateString("en-US", {
+                      month: "long",
+                      year: "numeric",
+                    })}
                   </div>
                   <button
                     type="button"
                     aria-label="View next month"
-                    onClick={() => setAnalyticsMonth((month) => new Date(month.getFullYear(), month.getMonth() + 1, 1))}
+                    onClick={() =>
+                      setAnalyticsMonth(
+                        (month) =>
+                          new Date(
+                            month.getFullYear(),
+                            month.getMonth() + 1,
+                            1,
+                          ),
+                      )
+                    }
                     className="analytics-month-nav rounded-full p-1.5 text-[#46464d] hover:bg-[#f2f4f6]"
                   >
                     <ChevronRight className="h-4 w-4" />
@@ -1720,38 +2099,74 @@ export default function Page() {
 
                 <div className="grid grid-cols-2 gap-3">
                   {[
-                    { label: "Completion rate", value: `${analytics.completionRate}%`, icon: CheckCircle2 },
-                    { label: "Completed this month", value: analytics.completedThisMonth, icon: TrendingUp },
-                    { label: "Active tasks", value: analytics.activeThisMonth, icon: Target },
-                    { label: "Tracked tasks", value: analytics.totalTrackedTasks, icon: Sparkles },
+                    {
+                      label: "Completion rate",
+                      value: `${analytics.completionRate}%`,
+                      icon: CheckCircle2,
+                    },
+                    {
+                      label: "Completed this month",
+                      value: analytics.completedThisMonth,
+                      icon: TrendingUp,
+                    },
+                    {
+                      label: "Active tasks",
+                      value: analytics.activeThisMonth,
+                      icon: Target,
+                    },
+                    {
+                      label: "Tracked tasks",
+                      value: analytics.totalTrackedTasks,
+                      icon: Sparkles,
+                    },
                   ].map(({ label, value, icon: Icon }) => (
-                    <div key={label} className="rounded-xl bg-white p-4 shadow-sm">
+                    <div
+                      key={label}
+                      className="rounded-xl bg-white p-4 shadow-sm"
+                    >
                       <Icon className="h-5 w-5 text-[#006c49]" />
-                      <div className="mt-3 text-[24px] font-semibold tracking-[-0.03em] text-[#191c1e]">{value}</div>
-                      <div className="mt-1 text-[11px] font-medium text-[#77767e]">{label}</div>
+                      <div className="mt-3 text-[24px] font-semibold tracking-[-0.03em] text-[#191c1e]">
+                        {value}
+                      </div>
+                      <div className="mt-1 text-[11px] font-medium text-[#77767e]">
+                        {label}
+                      </div>
                     </div>
                   ))}
                 </div>
 
                 <section className="rounded-xl bg-white p-4 shadow-sm">
                   <div className="flex items-center justify-between">
-                    <h2 className="text-[16px] font-semibold text-[#191c1e]">Completed by category</h2>
-                    <span className="text-[11px] text-[#77767e]">{completedList.length} total</span>
+                    <h2 className="text-[16px] font-semibold text-[#191c1e]">
+                      Completed by category
+                    </h2>
+                    <span className="text-[11px] text-[#77767e]">
+                      {completedList.length} total
+                    </span>
                   </div>
                   <div className="mt-4 flex items-center gap-4">
                     {Object.entries(analytics.categoryCounts).length === 0 ? (
-                      <p className="text-[13px] text-[#77767e]">Complete a task to start building your analytics.</p>
+                      <p className="text-[13px] text-[#77767e]">
+                        Complete a task to start building your analytics.
+                      </p>
                     ) : (
                       <>
                         <div
                           className="category-donut relative h-32 w-32 shrink-0 rounded-full"
                           style={{
-                            background: `conic-gradient(${Object.entries(analytics.categoryCounts)
+                            background: `conic-gradient(${Object.entries(
+                              analytics.categoryCounts,
+                            )
                               .reduce<{ stops: string[]; offset: number }>(
                                 (result, [category, count]) => {
                                   const start = result.offset;
-                                  const end = start + (count / analytics.completedThisMonth) * 100;
-                                  result.stops.push(`${categoryChartColors[category as Category]} ${start}% ${end}%`);
+                                  const end =
+                                    start +
+                                    (count / analytics.completedThisMonth) *
+                                      100;
+                                  result.stops.push(
+                                    `${categoryChartColors[category as Category]} ${start}% ${end}%`,
+                                  );
                                   result.offset = end;
                                   return result;
                                 },
@@ -1762,37 +2177,53 @@ export default function Page() {
                           aria-label={`${completedList.length} completed tasks by category`}
                         >
                           <div className="absolute inset-4 flex flex-col items-center justify-center rounded-full bg-white text-center">
-                            <span className="text-[20px] font-semibold text-[#191c1e]">{completedList.length}</span>
-                            <span className="text-[10px] text-[#77767e]">Tasks</span>
+                            <span className="text-[20px] font-semibold text-[#191c1e]">
+                              {completedList.length}
+                            </span>
+                            <span className="text-[10px] text-[#77767e]">
+                              Tasks
+                            </span>
                           </div>
                         </div>
                         <div className="min-w-0 flex-1">
-                          {Object.entries(analytics.categoryCounts).map(([category, count]) => {
-                            const percentage = Math.round((count / analytics.completedThisMonth) * 100);
-                            const color = categoryChartColors[category as Category];
+                          {Object.entries(analytics.categoryCounts).map(
+                            ([category, count]) => {
+                              const percentage = Math.round(
+                                (count / analytics.completedThisMonth) * 100,
+                              );
+                              const color =
+                                categoryChartColors[category as Category];
 
-                            return (
-                              <div key={category} className="mb-2 last:mb-0">
-                                <div className="flex items-center justify-between gap-2 text-[11px]">
-                                  <span className="flex min-w-0 items-center gap-1.5 font-medium text-[#46464d]">
-                                    <span
-                                      className="h-2 w-2 shrink-0 rounded-full"
-                                      style={{ backgroundColor: color }}
-                                      aria-hidden="true"
+                              return (
+                                <div key={category} className="mb-2 last:mb-0">
+                                  <div className="flex items-center justify-between gap-2 text-[11px]">
+                                    <span className="flex min-w-0 items-center gap-1.5 font-medium text-[#46464d]">
+                                      <span
+                                        className="h-2 w-2 shrink-0 rounded-full"
+                                        style={{ backgroundColor: color }}
+                                        aria-hidden="true"
+                                      />
+                                      <span className="truncate">
+                                        {category}
+                                      </span>
+                                    </span>
+                                    <span className="shrink-0 text-[#46464d]">
+                                      {percentage}%
+                                    </span>
+                                  </div>
+                                  <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-[#f2f4f6]">
+                                    <div
+                                      className="h-full rounded-full transition-all"
+                                      style={{
+                                        width: `${percentage}%`,
+                                        backgroundColor: color,
+                                      }}
                                     />
-                                    <span className="truncate">{category}</span>
-                                  </span>
-                                  <span className="shrink-0 text-[#46464d]">{percentage}%</span>
+                                  </div>
                                 </div>
-                                <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-[#f2f4f6]">
-                                  <div
-                                    className="h-full rounded-full transition-all"
-                                    style={{ width: `${percentage}%`, backgroundColor: color }}
-                                  />
-                                </div>
-                              </div>
-                            );
-                          })}
+                              );
+                            },
+                          )}
                         </div>
                       </>
                     )}
@@ -1802,16 +2233,24 @@ export default function Page() {
                 <section className="rounded-xl bg-white p-4 shadow-sm">
                   <div className="flex items-start justify-between gap-3">
                     <div>
-                      <h2 className="text-[16px] font-semibold text-[#191c1e]">{currentMonthCalendar.label} activity</h2>
-                      <p className="mt-1 text-[11px] text-[#77767e]">Green days show when you finished a task.</p>
+                      <h2 className="text-[16px] font-semibold text-[#191c1e]">
+                        {currentMonthCalendar.label} activity
+                      </h2>
+                      <p className="mt-1 text-[11px] text-[#77767e]">
+                        Green days show when you finished a task.
+                      </p>
                     </div>
                     <span className="analytics-task-count shrink-0 rounded-full bg-[#d8fbe9] px-2 py-1 text-[10px] font-semibold text-[#006c49]">
-                      {currentMonthCalendar.completedTaskCount}/{currentMonthCalendar.totalTaskCount} tasks
+                      {currentMonthCalendar.completedTaskCount}/
+                      {currentMonthCalendar.totalTaskCount} tasks
                     </span>
                   </div>
                   <div className="mt-4 grid grid-cols-7 gap-2 text-center">
                     {["M", "T", "W", "T", "F", "S", "S"].map((day, index) => (
-                      <span key={`${day}-${index}`} className="text-[10px] font-medium text-[#77767e]">
+                      <span
+                        key={`${day}-${index}`}
+                        className="text-[10px] font-medium text-[#77767e]"
+                      >
                         {day}
                       </span>
                     ))}
@@ -1823,7 +2262,9 @@ export default function Page() {
                           disabled={!day.completed}
                           onClick={() =>
                             day.completed &&
-                            setSelectedCalendarDay((selectedDay) => (selectedDay === day.key ? null : day.key))
+                            setSelectedCalendarDay((selectedDay) =>
+                              selectedDay === day.key ? null : day.key,
+                            )
                           }
                           aria-label={`${currentMonthCalendar.label} ${day.day}${day.completed ? ", task completed" : ""}`}
                           className={[
@@ -1844,7 +2285,10 @@ export default function Page() {
                     <div className="analytics-selected-day mt-3 rounded-lg border border-[#b9efd3] bg-[#effdf5] p-3">
                       <div className="flex items-center justify-between gap-2">
                         <span className="analytics-selected-day-heading text-[11px] font-semibold leading-[normal] text-[#006c49]">
-                          Completed on {new Date(`${selectedCalendarDay}T00:00:00`).toLocaleDateString("en-US", {
+                          Completed on{" "}
+                          {new Date(
+                            `${selectedCalendarDay}T00:00:00`,
+                          ).toLocaleDateString("en-US", {
                             month: "short",
                             day: "numeric",
                           })}
@@ -1855,12 +2299,16 @@ export default function Page() {
                           className="analytics-selected-day-heading text-[11px] font-semibold leading-[normal] text-[#006c49] hover:text-[#004d35]"
                           style={{ fontSize: "11px", lineHeight: "normal" }}
                         >
-                          {selectedCalendarTasks.length} task{selectedCalendarTasks.length === 1 ? "" : "s"}
+                          {selectedCalendarTasks.length} task
+                          {selectedCalendarTasks.length === 1 ? "" : "s"}
                         </button>
                       </div>
                       <ul className="mt-2 flex list-disc flex-col gap-1 pl-4">
                         {selectedCalendarTasks.map((title, index) => (
-                          <li key={`${selectedCalendarDay}-${index}`} className="analytics-selected-day-task text-[11px] text-[#46464d]">
+                          <li
+                            key={`${selectedCalendarDay}-${index}`}
+                            className="analytics-selected-day-task text-[11px] text-[#46464d]"
+                          >
                             {title}
                           </li>
                         ))}
@@ -1871,7 +2319,9 @@ export default function Page() {
 
                 <section className="rounded-xl bg-white p-4 shadow-sm">
                   <div className="flex items-center justify-between">
-                    <h2 className="text-[16px] font-semibold text-[#191c1e]">Monthly completion rate</h2>
+                    <h2 className="text-[16px] font-semibold text-[#191c1e]">
+                      Monthly completion rate
+                    </h2>
                     <div className="flex items-center gap-1">
                       <button
                         type="button"
@@ -1907,14 +2357,21 @@ export default function Page() {
                             : "text-[#77767e] hover:text-[#191c1e]",
                         ].join(" ")}
                       >
-                        {half === "first" ? "January - June" : "July - December"}
+                        {half === "first"
+                          ? "January - June"
+                          : "July - December"}
                       </button>
                     ))}
                   </div>
                   <div className="mt-5 grid grid-cols-6 items-end gap-2">
                     {analytics.monthlyCompletionCounts.map((month) => (
-                      <div key={month.key} className="flex min-w-0 flex-col items-center gap-2">
-                        <span className="text-[11px] font-semibold text-[#006c49]">{month.rate}%</span>
+                      <div
+                        key={month.key}
+                        className="flex min-w-0 flex-col items-center gap-2"
+                      >
+                        <span className="text-[11px] font-semibold text-[#006c49]">
+                          {month.rate}%
+                        </span>
                         <div className="relative h-24 min-h-0 w-full overflow-hidden rounded-md bg-[#f2f4f6]">
                           <div
                             className="absolute inset-x-0 bottom-0 rounded-md bg-[#006c49] transition-all"
@@ -1923,7 +2380,9 @@ export default function Page() {
                             }}
                           />
                         </div>
-                        <span className="text-[10px] font-medium text-[#77767e]">{month.label}</span>
+                        <span className="text-[10px] font-medium text-[#77767e]">
+                          {month.label}
+                        </span>
                         <span className="text-[9px] text-[#77767e]">
                           {month.completed}/{month.total}
                         </span>
@@ -1938,9 +2397,13 @@ export default function Page() {
                   className="flex items-center justify-between rounded-xl bg-white p-4 text-left shadow-sm transition-colors hover:bg-[#fbfcfd]"
                 >
                   <span>
-                    <span className="block text-[16px] font-semibold text-[#191c1e]">Recently deleted</span>
+                    <span className="block text-[16px] font-semibold text-[#191c1e]">
+                      Recently deleted
+                    </span>
                     <span className="mt-1 block text-[11px] text-[#77767e]">
-                      {retainedDeletedList.length} task{retainedDeletedList.length === 1 ? "" : "s"} · Deleted for 30 days
+                      {retainedDeletedList.length} task
+                      {retainedDeletedList.length === 1 ? "" : "s"} · Deleted
+                      for 30 days
                     </span>
                   </span>
                   <ChevronRight className="h-5 w-5 text-[#46464d]" />
@@ -1952,9 +2415,16 @@ export default function Page() {
                       <TrendingUp className="h-5 w-5" />
                     </div>
                     <div className="min-w-0 flex-1">
-                      <h2 className="text-[14px] font-semibold text-[#191c1e]">Monthly cadence cleared</h2>
+                      <h2 className="text-[14px] font-semibold text-[#191c1e]">
+                        Monthly cadence cleared
+                      </h2>
                       <p className="mt-1 text-[11px] leading-relaxed text-[#77767e]">
-                        Export clean summary report for {analyticsMonth.toLocaleDateString("en-US", { month: "long", year: "numeric" })}.
+                        Export clean summary report for{" "}
+                        {analyticsMonth.toLocaleDateString("en-US", {
+                          month: "long",
+                          year: "numeric",
+                        })}
+                        .
                       </p>
                     </div>
                     <button
@@ -1988,16 +2458,26 @@ export default function Page() {
                   </span>
                 </div>
                 <div>
-                  <div className="text-[28px] font-semibold tracking-[-0.03em]">Momentum is strong</div>
+                  <div className="text-[28px] font-semibold tracking-[-0.03em]">
+                    Momentum is strong
+                  </div>
                   <p className="mt-1 text-[13px] text-[#dee1ff]">
-                    You closed {analytics.completedToday} {analytics.completedToday === 1 ? "task" : "tasks"} today.
+                    You closed {analytics.completedToday}{" "}
+                    {analytics.completedToday === 1 ? "task" : "tasks"} today.
                   </p>
                 </div>
                 <div className="relative top-1 flex items-baseline gap-1.5">
-                  <div className="text-[30px] font-semibold tracking-[-0.03em]">{analytics.completionRate}%</div>
-                  <div className="text-[11px] text-[#c2c5e2]">completion rate</div>
+                  <div className="text-[30px] font-semibold tracking-[-0.03em]">
+                    {analytics.completionRate}%
+                  </div>
+                  <div className="text-[11px] text-[#c2c5e2]">
+                    completion rate
+                  </div>
                 </div>
-                <div className="flex items-center gap-2" aria-label={`Completion rate ${focusProgress}% out of 100%`}>
+                <div
+                  className="flex items-center gap-2"
+                  aria-label={`Completion rate ${focusProgress}% out of 100%`}
+                >
                   <div
                     className="h-2 min-w-0 flex-1 overflow-hidden rounded-full bg-[#0d1730]"
                     role="progressbar"
@@ -2010,7 +2490,9 @@ export default function Page() {
                       style={{ width: `${focusProgress}%` }}
                     />
                   </div>
-                  <span className="shrink-0 text-[11px] font-semibold text-[#6cf8bb]">100%</span>
+                  <span className="shrink-0 text-[11px] font-semibold text-[#6cf8bb]">
+                    100%
+                  </span>
                 </div>
               </div>
             </div>
@@ -2044,7 +2526,10 @@ export default function Page() {
                 >
                   <ChevronLeft className="h-4 w-4" />
                 </button>
-                <div ref={filterScrollRef} className="filter-scroll flex min-w-0 flex-1 gap-2 overflow-x-auto pb-1">
+                <div
+                  ref={filterScrollRef}
+                  className="filter-scroll flex min-w-0 flex-1 gap-2 overflow-x-auto pb-1"
+                >
                   {doneFilters.map((filter) => (
                     <button
                       key={filter}
@@ -2077,8 +2562,12 @@ export default function Page() {
                 <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[#f2f4f6] text-[#46464d]">
                   <FolderSearch className="h-[24px] w-[24px]" />
                 </div>
-                <h4 className="mt-3 text-[18px] font-semibold text-[#191c1e]">No matching completed tasks</h4>
-                <p className="mt-1 text-[12px] text-[#77767e]">Try searching with a different term or adjust the filter.</p>
+                <h4 className="mt-3 text-[18px] font-semibold text-[#191c1e]">
+                  No matching completed tasks
+                </h4>
+                <p className="mt-1 text-[12px] text-[#77767e]">
+                  Try searching with a different term or adjust the filter.
+                </p>
               </div>
             ) : (
               <div className="flex flex-col gap-5">
@@ -2088,18 +2577,29 @@ export default function Page() {
                       <h3 className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#46464d]">
                         {group.label}
                       </h3>
-                      <span className="text-[10px] font-medium text-[#006c49]">{group.items.length} task{group.items.length > 1 ? "s" : ""}</span>
+                      <span className="text-[10px] font-medium text-[#006c49]">
+                        {group.items.length} task
+                        {group.items.length > 1 ? "s" : ""}
+                      </span>
                     </div>
                     <div className="flex flex-col gap-3">
                       {group.items.map((item) => (
-                        <article key={item.id} className="rounded-xl bg-white p-3 shadow-sm transition-all">
+                        <article
+                          key={item.id}
+                          className="rounded-xl bg-white p-3 shadow-sm transition-all"
+                        >
                           <div className="flex items-start gap-3">
                             <button
                               type="button"
                               role="checkbox"
                               aria-checked="true"
                               aria-label={`Reopen ${item.title}`}
-                              onClick={() => requestDoneActionConfirmation("restore", item.id)}
+                              onClick={() =>
+                                requestDoneActionConfirmation(
+                                  "restore",
+                                  item.id,
+                                )
+                              }
                               className="done-checkbox mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#006c49] text-white shadow-sm transition-transform active:scale-90"
                               title="Uncheck to reopen task"
                             >
@@ -2114,12 +2614,19 @@ export default function Page() {
                                   {item.category}
                                 </span>
                               </div>
-                              <p className="mt-1 break-words text-[14px] text-[#77767e] line-through">{item.title}</p>
+                              <p className="mt-1 break-words text-[14px] text-[#77767e] line-through">
+                                {item.title}
+                              </p>
                             </div>
                             <div className="flex items-center gap-1">
                               <button
                                 type="button"
-                                onClick={() => requestDoneActionConfirmation("restore", item.id)}
+                                onClick={() =>
+                                  requestDoneActionConfirmation(
+                                    "restore",
+                                    item.id,
+                                  )
+                                }
                                 className="done-restore-button rounded-lg p-1.5 text-[#46464d] hover:bg-[#f2f4f6] hover:text-[#191c1e]"
                                 title="Restore task"
                               >
@@ -2127,7 +2634,12 @@ export default function Page() {
                               </button>
                               <button
                                 type="button"
-                                onClick={() => requestDoneActionConfirmation("delete", item.id)}
+                                onClick={() =>
+                                  requestDoneActionConfirmation(
+                                    "delete",
+                                    item.id,
+                                  )
+                                }
                                 className="delete-task-action rounded-lg p-1.5 text-[#46464d] hover:bg-[#ffdad6] hover:text-[#ba1a1a]"
                                 title="Delete permanently"
                               >
@@ -2142,7 +2654,10 @@ export default function Page() {
                             </span>
                             <span className="flex items-center gap-1 text-[#006c49]">
                               <CheckCheck className="h-[13px] w-[13px]" />
-                              {formatExactDateTime(item.completedAtExact, item.completedAt)}
+                              {formatExactDateTime(
+                                item.completedAtExact,
+                                item.completedAt,
+                              )}
                             </span>
                           </div>
                         </article>
@@ -2159,11 +2674,15 @@ export default function Page() {
                   <TrendingUp className="h-[24px] w-[24px]" />
                 </div>
                 <div className="min-w-0 flex-1">
-                  <div className="text-[10px] font-bold uppercase tracking-[0.08em] text-[#006c49]">Efficiency Surge</div>
+                  <div className="text-[10px] font-bold uppercase tracking-[0.08em] text-[#006c49]">
+                    Efficiency Surge
+                  </div>
                   <p className="mt-1 text-[14px] font-semibold leading-tight text-[#191c1e]">
                     You&apos;re 23% more productive than last month!
                   </p>
-                  <p className="mt-1 text-[12px] text-[#77767e]">Average turnaround time improved by 14 hours.</p>
+                  <p className="mt-1 text-[12px] text-[#77767e]">
+                    Average turnaround time improved by 14 hours.
+                  </p>
                 </div>
               </div>
             </div>
@@ -2182,7 +2701,9 @@ export default function Page() {
               }}
               className={[
                 "flex min-h-[44px] min-w-[44px] flex-col items-center justify-center py-1 transition-colors",
-                activeTab === "new-task" ? "font-semibold text-[#006c49]" : "text-[#46464d]",
+                activeTab === "new-task"
+                  ? "font-semibold text-[#006c49]"
+                  : "text-[#46464d]",
               ].join(" ")}
             >
               <CheckCircle2 className="h-[22px] w-[22px]" />
@@ -2196,7 +2717,9 @@ export default function Page() {
               }}
               className={[
                 "flex min-h-[44px] min-w-[44px] flex-col items-center justify-center py-1 transition-colors",
-                activeTab === "done" ? "font-semibold text-[#006c49]" : "text-[#46464d]",
+                activeTab === "done"
+                  ? "font-semibold text-[#006c49]"
+                  : "text-[#46464d]",
               ].join(" ")}
             >
               <Target className="h-[22px] w-[22px]" />
@@ -2210,7 +2733,9 @@ export default function Page() {
               }}
               className={[
                 "flex min-h-[44px] min-w-[44px] flex-col items-center justify-center py-1 transition-colors",
-                activeTab === "analytics" ? "font-semibold text-[#006c49]" : "text-[#46464d]",
+                activeTab === "analytics"
+                  ? "font-semibold text-[#006c49]"
+                  : "text-[#46464d]",
               ].join(" ")}
             >
               <BarChart3 className="h-[22px] w-[22px]" />
