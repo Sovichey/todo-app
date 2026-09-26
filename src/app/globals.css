@@ -2,8 +2,8 @@
 @import "tailwindcss";
 
 :root {
-  --background: #f7f9fb;
-  --foreground: #191c1e;
+  --background: #eef1ee;
+  --foreground: #2d3135;
 }
 
 html {
@@ -66,8 +66,69 @@ input {
   color-scheme: dark;
 }
 
+.app-light [class~="bg-[#eff2f5]"] {
+  background-color: #eef1ee;
+}
+
+.app-light [class~="bg-[#fafafc]"],
+.app-light [class*="bg-[#fafafc]/"] {
+  background-color: #f3f5f1;
+}
+
+.app-light [class~="bg-[#f2f4f6]"] {
+  background-color: #e9ede9;
+}
+
+.app-light [class*="hover:bg-[#f2f4f6]"]:hover,
+.app-light [class*="hover:bg-[#eceef0]"]:hover,
+.app-light [class*="hover:bg-[#e6e8ea]"]:hover,
+.app-light [class*="hover:bg-[#fbfcfd]"]:hover {
+  background-color: #e6ebe6;
+}
+
+.app-light [class*="hover:bg-[#6cf8bb]"]:hover {
+  background-color: #e0eee6;
+}
+
+.app-light header[class*="bg-[#eff2f5]"] {
+  background-color: rgb(238 241 238 / 80%);
+}
+
 .app-dark .bg-white {
   background-color: #1e2238;
+}
+
+.app-dark [class~="bg-[#eff2f5]"] {
+  background-color: #101426;
+}
+
+.app-dark [class~="bg-[#fafafc]"],
+.app-dark [class*="bg-[#fafafc]/"] {
+  background-color: #1e2238;
+}
+
+.app-dark [class~="bg-[#2d3135]"] {
+  background-color: #6cf8bb;
+  color: #1e2238;
+}
+
+.app-dark [class~="text-[#2d3135]"] {
+  color: #f4f7ff;
+}
+
+.app-dark [class*="border-[#c7cbd0]"] {
+  border-color: #39415e;
+}
+
+.app-dark [class*="hover:bg-[#f2f4f6]"]:hover,
+.app-dark [class*="hover:bg-[#eceef0]"]:hover,
+.app-dark [class*="hover:bg-[#e6e8ea]"]:hover,
+.app-dark [class*="hover:bg-[#fbfcfd]"]:hover {
+  background-color: #30364f;
+}
+
+.app-dark [class*="hover:text-[#2d3135]"]:hover {
+  color: #f4f7ff;
 }
 
 .app-dark .bg-\[\#f7f9fb\] {
@@ -155,12 +216,12 @@ input {
 }
 
 .app-dark .cancel-task-button:hover {
-  color: #000000;
+  color: #1e2238;
 }
 
 .app-dark .search-clear-button:hover,
 .app-dark .search-clear-button:hover svg {
-  color: #000000;
+  color: #f4f7ff;
 }
 
 .app-dark .new-task-complete-checkbox:hover {
@@ -225,7 +286,7 @@ input {
 
 .app-dark .analytics-year-nav:hover,
 .app-dark .analytics-year-nav:hover svg {
-  color: #000000;
+  color: #1e2238;
 }
 
 .app-dark .recently-deleted-page {
@@ -279,7 +340,7 @@ input {
 
 .app-dark .recently-deleted-restore:hover {
   background-color: #55dca2;
-  color: #000000;
+  color: #1e2238;
 }
 
 .app-dark .notification-popover {
@@ -383,7 +444,7 @@ input {
 .app-dark .task-menu-trigger:hover,
 .app-dark .edit-task-menu:hover,
 .app-dark .edit-task-menu:hover svg {
-  color: #000000;
+  color: #1e2238;
 }
 
 .app-dark [class*="border-\[\#006c49\]"] {

@@ -106,13 +106,21 @@ const doneFilters = [
   "Audit",
   "Maintenance",
 ] as const;
-const categoryChartColors: Record<Category, string> = {
-  Work: "#080c21",
-  Personal: "#006c49",
-  People: "#6f73ff",
-  Strategy: "#46d6a0",
-  Audit: "#f0a35b",
-  Maintenance: "#c77dff",
+const lightCategoryChartColors: Record<Category, string> = {
+  Work: "#747b76",
+  Personal: "#54816b",
+  People: "#777fae",
+  Strategy: "#75a994",
+  Audit: "#b58b5e",
+  Maintenance: "#987ba8",
+};
+const darkCategoryChartColors: Record<Category, string> = {
+  Work: "#a5ada7",
+  Personal: "#79c49a",
+  People: "#a5a9ff",
+  Strategy: "#85c8aa",
+  Audit: "#e0b17b",
+  Maintenance: "#c4a1d8",
 };
 const STORAGE_KEY = "focuspulse-activity";
 const supabase = getSupabaseBrowserClient();
@@ -338,6 +346,9 @@ export default function Page() {
   const [taskCalendarMonth, setTaskCalendarMonth] = useState(() => new Date());
   const [isTaskCalendarOpen, setIsTaskCalendarOpen] = useState(false);
   const [isDarkMode, setIsDarkMode] = useState(false);
+  const categoryChartColors = isDarkMode
+    ? darkCategoryChartColors
+    : lightCategoryChartColors;
   const taskMenuRef = useRef<HTMLDivElement | null>(null);
   const filterScrollRef = useRef<HTMLDivElement | null>(null);
   const notificationRef = useRef<HTMLDivElement | null>(null);
@@ -1268,7 +1279,7 @@ export default function Page() {
 
   if (!authReady) {
     return (
-      <main className="flex min-h-screen items-center justify-center bg-[#f7f9fb] px-5">
+      <main className="flex min-h-screen items-center justify-center bg-[#eff2f5] px-5">
         <p className="text-sm text-[#77767e]">Loading your account...</p>
       </main>
     );
@@ -1276,9 +1287,9 @@ export default function Page() {
 
   if (!supabase) {
     return (
-      <main className="flex min-h-screen items-center justify-center bg-[#f7f9fb] px-5">
-        <div className="w-full max-w-sm rounded-2xl bg-white p-6 text-center shadow-sm">
-          <h1 className="text-xl font-semibold text-[#191c1e]">
+      <main className="flex min-h-screen items-center justify-center bg-[#eff2f5] px-5">
+        <div className="w-full max-w-sm rounded-2xl bg-[#fafafc] p-6 text-center shadow-sm">
+          <h1 className="text-xl font-semibold text-[#2d3135]">
             Supabase is not configured
           </h1>
           <p className="mt-2 text-sm leading-relaxed text-[#77767e]">
@@ -1291,10 +1302,10 @@ export default function Page() {
 
   if (!user) {
     return (
-      <main className="flex min-h-screen items-center justify-center bg-[#f7f9fb] px-5">
+      <main className="flex min-h-screen items-center justify-center bg-[#eff2f5] px-5">
         <form
           onSubmit={submitAuth}
-          className="w-full max-w-sm rounded-2xl bg-white p-6 shadow-sm"
+          className="w-full max-w-sm rounded-2xl bg-[#fafafc] p-6 shadow-sm"
         >
           <div className="text-center">
             <Image
@@ -1304,7 +1315,7 @@ export default function Page() {
               width={48}
               height={48}
             />
-            <h1 className="mt-3 text-2xl font-semibold text-[#191c1e]">
+            <h1 className="mt-3 text-2xl font-semibold text-[#2d3135]">
               Welcome to TverTask
             </h1>
             <p className="mt-1 text-sm text-[#77767e]">
@@ -1350,7 +1361,7 @@ export default function Page() {
             <button
               type="button"
               onClick={() => setShowPassword((prev) => !prev)}
-              className="absolute inset-y-0 right-0 flex items-center px-3 text-[#77767e] hover:text-[#191c1e]"
+              className="absolute inset-y-0 right-0 flex items-center px-3 text-[#77767e] hover:text-[#2d3135]"
               aria-label={showPassword ? "Hide password" : "Show password"}
             >
               {showPassword ? (
@@ -1402,10 +1413,10 @@ export default function Page() {
       className={
         isDarkMode
           ? "app-dark min-h-screen bg-[#101426] text-[#f4f7ff]"
-          : "min-h-screen bg-[#f7f9fb] text-[#191c1e]"
+          : "app-light min-h-screen bg-[#eff2f5] text-[#2d3135]"
       }
     >
-      <header className="fixed inset-x-0 top-0 z-50 border-b border-black/5 bg-[#f7f9fb]/80 backdrop-blur-xl">
+      <header className="fixed inset-x-0 top-0 z-50 border-b border-black/5 bg-[#eff2f5]/80 backdrop-blur-xl">
         <div className="mx-auto flex h-16 max-w-[480px] items-center justify-between px-5">
           <div className="flex items-center gap-3">
             <Image
@@ -1415,7 +1426,7 @@ export default function Page() {
               width={32}
               height={32}
             />
-            <h1 className="text-[18px] font-semibold tracking-[-0.01em] text-[#191c1e]">
+            <h1 className="text-[18px] font-semibold tracking-[-0.01em] text-[#2d3135]">
               TverTask
             </h1>
             <span
@@ -1450,7 +1461,7 @@ export default function Page() {
                   "notification-trigger relative rounded-full border p-2 transition-colors",
                   isDarkMode
                     ? "border-[#39415e] bg-[#1e2238] text-[#6cf8bb] hover:bg-[#282e47]"
-                    : "border-[#c7cbd0] bg-white text-[#080c21] hover:bg-[#f2f4f6]",
+                    : "border-[#c7cbd0] bg-[#fafafc] text-[#2d3135] hover:bg-[#f2f4f6]",
                 ].join(" ")}
               >
                 <Bell className="h-4 w-4" />
@@ -1461,9 +1472,9 @@ export default function Page() {
                 )}
               </button>
               {isNotificationsOpen && (
-                <div className="notification-popover absolute right-0 top-11 z-40 w-64 rounded-xl border border-[#e6e8ea] bg-white p-3 shadow-[0_10px_24px_rgba(25,28,30,0.14)]">
+                <div className="notification-popover absolute right-0 top-11 z-40 w-64 rounded-xl border border-[#e6e8ea] bg-[#fafafc] p-3 shadow-[0_10px_24px_rgba(25,28,30,0.14)]">
                   <div className="flex items-center justify-between">
-                    <h2 className="notification-heading text-[13px] font-semibold text-[#191c1e]">
+                    <h2 className="notification-heading text-[13px] font-semibold text-[#2d3135]">
                       Notifications
                     </h2>
                     <span className="notification-overdue-count text-[10px] font-medium text-[#ba1a1a]">
@@ -1481,7 +1492,7 @@ export default function Page() {
                           key={task.id}
                           className="notification-item rounded-lg bg-[#ffdad6]/40 p-2"
                         >
-                          <p className="notification-task-title text-[12px] font-semibold leading-tight text-[#191c1e]">
+                          <p className="notification-task-title text-[12px] font-semibold leading-tight text-[#2d3135]">
                             {task.title}
                           </p>
                           <p className="notification-deadline mt-1 text-[10px] text-[#ba1a1a]">
@@ -1507,7 +1518,7 @@ export default function Page() {
                 "rounded-full border p-2 transition-colors",
                 isDarkMode
                   ? "border-[#39415e] bg-[#1e2238] text-[#6cf8bb] hover:bg-[#282e47]"
-                  : "border-[#c7cbd0] bg-white text-[#080c21] hover:bg-[#f2f4f6]",
+                  : "border-[#c7cbd0] bg-[#fafafc] text-[#2d3135] hover:bg-[#f2f4f6]",
               ].join(" ")}
             >
               {isDarkMode ? (
@@ -1524,7 +1535,7 @@ export default function Page() {
                 "rounded-full border p-2 transition-colors",
                 isDarkMode
                   ? "border-[#39415e] bg-[#1e2238] hover:bg-[#282e47]"
-                  : "border-[#c7cbd0] bg-white hover:bg-[#f2f4f6]",
+                  : "border-[#c7cbd0] bg-[#fafafc] hover:bg-[#f2f4f6]",
               ].join(" ")}
             >
               <LogOut className="h-4 w-4 text-[#ba1a1a]" />
@@ -1535,15 +1546,15 @@ export default function Page() {
 
       {isSignOutConfirmOpen && (
         <div
-          className="modal-backdrop fixed inset-0 z-[90] flex items-center justify-center bg-[#080c21]/35 px-5"
+          className="modal-backdrop fixed inset-0 z-[90] flex items-center justify-center bg-[#2d3135]/35 px-5"
           onClick={() => setIsSignOutConfirmOpen(false)}
           role="presentation"
         >
           <div
-            className="w-full max-w-[320px] rounded-xl bg-white p-5 shadow-[0_16px_40px_rgba(25,28,30,0.2)]"
+            className="w-full max-w-[320px] rounded-xl bg-[#fafafc] p-5 shadow-[0_16px_40px_rgba(25,28,30,0.2)]"
             onClick={(e) => e.stopPropagation()}
           >
-            <p className="text-[15px] font-semibold text-[#191c1e]">
+            <p className="text-[15px] font-semibold text-[#2d3135]">
               Are you sure you want to sign out?
             </p>
             <p className="mt-2 text-[12px] leading-relaxed text-[#77767e]">
@@ -1572,10 +1583,10 @@ export default function Page() {
         </div>
       )}
 
-      <main className="mx-auto flex min-h-screen w-full max-w-[480px] flex-col bg-[#f7f9fb] px-5 pb-32 pt-20">
+      <main className="mx-auto flex min-h-screen w-full max-w-[480px] flex-col bg-[#eff2f5] px-5 pb-32 pt-20">
         {showDeletedTasks &&
           (activeTab === "done" || activeTab === "analytics") && (
-            <div className="recently-deleted-page fixed inset-0 z-[60] overflow-y-auto bg-[#f7f9fb] px-4 pb-28 pt-4">
+            <div className="recently-deleted-page fixed inset-0 z-[60] overflow-y-auto bg-[#eff2f5] px-4 pb-28 pt-4">
               <div className="mx-auto flex w-full max-w-[480px] flex-col gap-3">
                 <button
                   type="button"
@@ -1585,10 +1596,10 @@ export default function Page() {
                   <ChevronLeft className="h-3.5 w-3.5" />
                   Back to {activeTab === "analytics" ? "Analytics" : "Done"}
                 </button>
-                <div className="recently-deleted-card rounded-xl bg-white p-4 shadow-sm">
+                <div className="recently-deleted-card rounded-xl bg-[#fafafc] p-4 shadow-sm">
                   <div className="flex items-center justify-between">
                     <div className="min-w-0">
-                      <h2 className="recently-deleted-title text-[18px] font-semibold text-[#191c1e]">
+                      <h2 className="recently-deleted-title text-[18px] font-semibold text-[#2d3135]">
                         Recently deleted
                       </h2>
                       <p className="recently-deleted-description mt-1 max-w-[180px] text-[11px] leading-relaxed text-[#77767e]">
@@ -1637,13 +1648,13 @@ export default function Page() {
                                 "flex h-5 w-5 shrink-0 items-center justify-center rounded-full border transition-colors",
                                 selectedDeletedIds.includes(task.id)
                                   ? "border-[#006c49] bg-[#006c49] text-white"
-                                  : "border-[#c7cbd0] bg-white text-transparent hover:border-[#006c49] hover:bg-[#6cf8bb]/30",
+                                  : "border-[#c7cbd0] bg-[#fafafc] text-transparent hover:border-[#006c49] hover:bg-[#6cf8bb]/30",
                               ].join(" ")}
                             >
                               <Check className="h-3 w-3" />
                             </button>
                             <div className="min-w-0 flex-1">
-                              <p className="recently-deleted-task-title break-words text-[12px] font-semibold leading-snug text-[#191c1e]">
+                              <p className="recently-deleted-task-title break-words text-[12px] font-semibold leading-snug text-[#2d3135]">
                                 {task.title}
                               </p>
                               <p className="recently-deleted-expiry mt-1 text-[9px] text-[#ba1a1a]">
@@ -1666,8 +1677,8 @@ export default function Page() {
                 </div>
               </div>
               {selectedDeletedCount > 0 && (
-                <div className="fixed bottom-4 left-4 right-4 z-[70] mx-auto flex w-auto max-w-[448px] items-center justify-between gap-3 rounded-xl border border-[#e6e8ea] bg-white/95 p-3 shadow-[0_10px_28px_rgba(25,28,30,0.16)] backdrop-blur">
-                  <span className="text-[11px] font-semibold text-[#191c1e]">
+                <div className="fixed bottom-4 left-4 right-4 z-[70] mx-auto flex w-auto max-w-[448px] items-center justify-between gap-3 rounded-xl border border-[#e6e8ea] bg-[#fafafc]/95 p-3 shadow-[0_10px_28px_rgba(25,28,30,0.16)] backdrop-blur">
+                  <span className="text-[11px] font-semibold text-[#2d3135]">
                     {selectedDeletedCount} selected
                   </span>
                   <button
@@ -1681,9 +1692,9 @@ export default function Page() {
                 </div>
               )}
               {isDeleteAllConfirmOpen && selectedDeletedCount > 0 && (
-                <div className="modal-backdrop fixed inset-0 z-[80] flex items-center justify-center bg-[#080c21]/35 px-5">
-                  <div className="w-full max-w-[340px] rounded-xl bg-white p-5 shadow-[0_16px_40px_rgba(25,28,30,0.2)]">
-                    <p className="text-[15px] font-semibold text-[#191c1e]">
+                <div className="modal-backdrop fixed inset-0 z-[80] flex items-center justify-center bg-[#2d3135]/35 px-5">
+                  <div className="w-full max-w-[340px] rounded-xl bg-[#fafafc] p-5 shadow-[0_16px_40px_rgba(25,28,30,0.2)]">
+                    <p className="text-[15px] font-semibold text-[#2d3135]">
                       Are you sure you want to delete {selectedDeletedCount}{" "}
                       task
                       {selectedDeletedCount === 1 ? "" : "s"}?
@@ -1724,15 +1735,15 @@ export default function Page() {
           )}
         {doneActionConfirm && (
           <div
-            className="modal-backdrop fixed inset-0 z-[80] flex items-center justify-center bg-[#080c21]/35 px-5"
+            className="modal-backdrop fixed inset-0 z-[80] flex items-center justify-center bg-[#2d3135]/35 px-5"
             onClick={() => setDoneActionConfirm(null)}
             role="presentation"
           >
             <div
-              className="w-full max-w-[320px] rounded-xl bg-white p-5 shadow-[0_16px_40px_rgba(25,28,30,0.2)]"
+              className="w-full max-w-[320px] rounded-xl bg-[#fafafc] p-5 shadow-[0_16px_40px_rgba(25,28,30,0.2)]"
               onClick={(event) => event.stopPropagation()}
             >
-              <p className="text-[15px] font-semibold text-[#191c1e]">
+              <p className="text-[15px] font-semibold text-[#2d3135]">
                 {doneActionConfirm.action === "restore"
                   ? "Restore this task?"
                   : "Delete this task permanently?"}
@@ -1782,7 +1793,7 @@ export default function Page() {
                 <div className="min-w-0">
                   <div
                     id="task-counter"
-                    className="truncate text-[18px] font-semibold tracking-[-0.01em] text-[#191c1e]"
+                    className="truncate text-[18px] font-semibold tracking-[-0.01em] text-[#2d3135]"
                   >
                     {remaining} {remaining === 1 ? "task" : "tasks"} remaining
                     today
@@ -1819,7 +1830,7 @@ export default function Page() {
                 <span
                   className={[
                     "absolute text-[10px] font-semibold",
-                    isDarkMode ? "text-[#006c49]" : "text-[#191c1e]",
+                    isDarkMode ? "text-[#006c49]" : "text-[#2d3135]",
                   ].join(" ")}
                 >
                   {focusProgress}%
@@ -1831,7 +1842,7 @@ export default function Page() {
               className={
                 activeTab === "analytics"
                   ? "hidden"
-                  : "rounded-xl bg-white p-4 shadow-sm"
+                  : "rounded-xl bg-[#fafafc] p-4 shadow-sm"
               }
             >
               {!isAddFormOpen ? (
@@ -1841,14 +1852,14 @@ export default function Page() {
                     resetTaskForm();
                     setIsAddFormOpen(true);
                   }}
-                  className="flex w-full items-center justify-center gap-2 rounded-lg bg-[#080c21] px-4 py-3 text-[14px] font-semibold text-white transition-colors hover:bg-[#1e2238]"
+                  className="flex w-full items-center justify-center gap-2 rounded-lg bg-[#2d3135] px-4 py-3 text-[14px] font-semibold text-white transition-colors hover:bg-[#1e2238]"
                 >
                   <CirclePlus className="h-[20px] w-[20px]" />
                   Add new task
                 </button>
               ) : (
-                <div className="modal-backdrop fixed inset-0 z-[70] flex items-center justify-center bg-[#080c21]/35 px-5">
-                  <div className="max-h-[calc(100vh-7rem)] w-full max-w-[440px] overflow-y-auto rounded-xl bg-white p-4 shadow-[0_16px_40px_rgba(25,28,30,0.2)]">
+                <div className="modal-backdrop fixed inset-0 z-[70] flex items-center justify-center bg-[#2d3135]/35 px-5">
+                  <div className="max-h-[calc(100vh-7rem)] w-full max-w-[440px] overflow-y-auto rounded-xl bg-[#fafafc] p-4 shadow-[0_16px_40px_rgba(25,28,30,0.2)]">
                     <form
                       onSubmit={(event) => {
                         event.preventDefault();
@@ -1857,7 +1868,7 @@ export default function Page() {
                       className="flex flex-col gap-3"
                     >
                       <div className="flex items-center justify-between">
-                        <h2 className="text-[16px] font-semibold text-[#191c1e]">
+                        <h2 className="text-[16px] font-semibold text-[#2d3135]">
                           {editingTaskId === null
                             ? "Add new task"
                             : "Edit task"}
@@ -1879,7 +1890,7 @@ export default function Page() {
                           id="new-task-name"
                           autoFocus
                           required
-                          className="w-full rounded-lg bg-[#f2f4f6] px-3 py-2.5 text-[14px] text-[#191c1e] placeholder:text-[#77767e] focus:outline-none focus:ring-2 focus:ring-[#6cf8bb]"
+                          className="w-full rounded-lg bg-[#f2f4f6] px-3 py-2.5 text-[14px] text-[#2d3135] placeholder:text-[#77767e] focus:outline-none focus:ring-2 focus:ring-[#6cf8bb]"
                           placeholder="What needs to get done?"
                           type="text"
                           value={quickInput}
@@ -1901,7 +1912,7 @@ export default function Page() {
                           </label>
                           <input
                             id="new-task-deadline"
-                            className="w-full rounded-lg bg-[#f2f4f6] px-3 py-2.5 text-[12px] text-[#191c1e] focus:outline-none focus:ring-2 focus:ring-[#6cf8bb]"
+                            className="w-full rounded-lg bg-[#f2f4f6] px-3 py-2.5 text-[12px] text-[#2d3135] focus:outline-none focus:ring-2 focus:ring-[#6cf8bb]"
                             type="date"
                             value={newTaskDeadline}
                             onChange={(event) =>
@@ -1921,7 +1932,7 @@ export default function Page() {
                           </label>
                           <input
                             id="new-task-deadline-time"
-                            className="w-full rounded-lg bg-[#f2f4f6] px-3 py-2.5 text-[12px] text-[#191c1e] focus:outline-none focus:ring-2 focus:ring-[#6cf8bb]"
+                            className="w-full rounded-lg bg-[#f2f4f6] px-3 py-2.5 text-[12px] text-[#2d3135] focus:outline-none focus:ring-2 focus:ring-[#6cf8bb]"
                             type="time"
                             value={newTaskDeadlineTime}
                             onChange={(event) =>
@@ -1941,7 +1952,7 @@ export default function Page() {
                           </label>
                           <select
                             id="new-task-type"
-                            className="w-full rounded-lg bg-[#f2f4f6] px-3 py-2.5 text-[12px] text-[#191c1e] focus:outline-none focus:ring-2 focus:ring-[#6cf8bb]"
+                            className="w-full rounded-lg bg-[#f2f4f6] px-3 py-2.5 text-[12px] text-[#2d3135] focus:outline-none focus:ring-2 focus:ring-[#6cf8bb]"
                             value={newTaskType}
                             onChange={(event) =>
                               setNewTaskType(
@@ -1970,7 +1981,7 @@ export default function Page() {
                           </label>
                           <select
                             id="new-task-priority"
-                            className="w-full rounded-lg bg-[#f2f4f6] px-3 py-2.5 text-[12px] text-[#191c1e] focus:outline-none focus:ring-2 focus:ring-[#6cf8bb]"
+                            className="w-full rounded-lg bg-[#f2f4f6] px-3 py-2.5 text-[12px] text-[#2d3135] focus:outline-none focus:ring-2 focus:ring-[#6cf8bb]"
                             value={newTaskPriority}
                             onChange={(event) =>
                               setNewTaskPriority(
@@ -2008,7 +2019,7 @@ export default function Page() {
               <div className="mt-3 flex items-center gap-2 rounded-lg bg-[#f2f4f6] px-3 py-2">
                 <Search className="h-[18px] w-[18px] text-[#77767e]" />
                 <input
-                  className="min-w-0 flex-1 bg-transparent text-[14px] text-[#191c1e] placeholder:text-[#77767e] focus:outline-none"
+                  className="min-w-0 flex-1 bg-transparent text-[14px] text-[#2d3135] placeholder:text-[#77767e] focus:outline-none"
                   placeholder="Search tasks, priorities, tags..."
                   type="text"
                   value={newTaskSearch}
@@ -2019,13 +2030,13 @@ export default function Page() {
                     type="button"
                     aria-label="Clear task search"
                     onClick={() => setNewTaskSearch("")}
-                    className="search-clear-button rounded-full p-1 text-[#77767e] hover:bg-[#e6e8ea] hover:text-[#191c1e]"
+                    className="search-clear-button rounded-full p-1 text-[#77767e] hover:bg-[#e6e8ea] hover:text-[#2d3135]"
                   >
                     <X className="h-4 w-4" />
                   </button>
                 )}
               </div>
-              <div className="mt-3 rounded-lg border border-[#e6e8ea] bg-white p-3">
+              <div className="mt-3 rounded-lg border border-[#e6e8ea] bg-[#fafafc] p-3">
                 <div className="flex items-center justify-between">
                   <span className="text-[11px] font-semibold text-[#46464d]">
                     {remaining} {remaining === 1 ? "task" : "tasks"}
@@ -2062,7 +2073,7 @@ export default function Page() {
                       >
                         <ChevronLeft className="h-4 w-4" />
                       </button>
-                      <span className="min-w-32 text-center text-[12px] font-semibold text-[#191c1e]">
+                      <span className="min-w-32 text-center text-[12px] font-semibold text-[#2d3135]">
                         {taskCalendar.label}
                       </span>
                       <button
@@ -2159,7 +2170,7 @@ export default function Page() {
                       className={[
                         "shrink-0 rounded-full px-3 py-1.5 text-[11px] font-medium transition-all",
                         activeFilter === filter
-                          ? "bg-[#080c21] text-white shadow-sm"
+                          ? "bg-[#2d3135] text-white shadow-sm"
                           : "bg-[#f2f4f6] text-[#46464d] hover:bg-[#eceef0]",
                       ].join(" ")}
                     >
@@ -2179,7 +2190,7 @@ export default function Page() {
             </div>
 
             {filteredTasks.length === 0 && activeTab === "new-task" ? (
-              <div className="flex flex-col items-center justify-center rounded-xl bg-white p-8 text-center shadow-sm">
+              <div className="flex flex-col items-center justify-center rounded-xl bg-[#fafafc] p-8 text-center shadow-sm">
                 <div
                   className={[
                     "empty-state-icon mb-3 flex h-14 w-14 items-center justify-center rounded-full bg-[#6cf8bb] text-[#006c49]",
@@ -2191,7 +2202,7 @@ export default function Page() {
                     <CheckCircle2 className="h-[32px] w-[32px]" />
                   )}
                 </div>
-                <h3 className="text-[18px] font-semibold text-[#191c1e]">
+                <h3 className="text-[18px] font-semibold text-[#2d3135]">
                   {newTaskSearch.trim() || activeFilter !== "All"
                     ? "No matching tasks found"
                     : "You are all caught up!"}
@@ -2223,7 +2234,7 @@ export default function Page() {
                       </button>
                       <div className="min-w-0 flex-1">
                         <div className="flex items-start justify-between gap-2">
-                          <h2 className="text-[18px] font-semibold leading-tight tracking-[-0.01em] text-[#191c1e]">
+                          <h2 className="text-[18px] font-semibold leading-tight tracking-[-0.01em] text-[#2d3135]">
                             {task.title}
                           </h2>
                           <div
@@ -2245,18 +2256,18 @@ export default function Page() {
                               className={[
                                 "task-menu-trigger shrink-0 rounded-lg border p-1.5 transition-colors",
                                 openTaskMenuId === task.id
-                                  ? "border-[#191c1e] bg-[#f2f4f6] text-[#191c1e]"
-                                  : "border-transparent text-[#77767e] hover:border-[#191c1e] hover:bg-[#f2f4f6] hover:text-[#191c1e]",
+                                  ? "border-[#2d3135] bg-[#f2f4f6] text-[#2d3135]"
+                                  : "border-transparent text-[#77767e] hover:border-[#2d3135] hover:bg-[#f2f4f6] hover:text-[#2d3135]",
                               ].join(" ")}
                             >
                               <MoreVertical className="h-[18px] w-[18px]" />
                             </button>
                             {openTaskMenuId === task.id && (
-                              <div className="absolute right-0 top-11 z-30 flex w-32 flex-col overflow-hidden rounded-xl border border-[#e6e8ea] bg-white py-1 shadow-[0_10px_24px_rgba(25,28,30,0.14)]">
+                              <div className="absolute right-0 top-11 z-30 flex w-32 flex-col overflow-hidden rounded-xl border border-[#e6e8ea] bg-[#fafafc] py-1 shadow-[0_10px_24px_rgba(25,28,30,0.14)]">
                                 <button
                                   type="button"
                                   onClick={() => handleEditTask(task)}
-                                  className="edit-task-menu flex h-9 w-full items-center gap-2 whitespace-nowrap px-3 text-left text-[12px] font-medium text-[#191c1e] hover:bg-[#f2f4f6]"
+                                  className="edit-task-menu flex h-9 w-full items-center gap-2 whitespace-nowrap px-3 text-left text-[12px] font-medium text-[#2d3135] hover:bg-[#f2f4f6]"
                                 >
                                   <Pencil className="h-3.5 w-3.5 text-[#46464d]" />
                                   Edit task
@@ -2349,7 +2360,7 @@ export default function Page() {
                   </div>
                 </div>
 
-                <div className="analytics-month-selector flex items-center justify-between rounded-full bg-white px-3 py-2 shadow-sm">
+                <div className="analytics-month-selector flex items-center justify-between rounded-full bg-[#fafafc] px-3 py-2 shadow-sm">
                   <button
                     type="button"
                     aria-label="View previous month"
@@ -2367,7 +2378,7 @@ export default function Page() {
                   >
                     <ChevronLeft className="h-4 w-4" />
                   </button>
-                  <div className="flex items-center gap-1.5 rounded-full bg-[#f2f4f6] px-3 py-1.5 text-[14px] font-semibold text-[#191c1e]">
+                  <div className="flex items-center gap-1.5 rounded-full bg-[#f2f4f6] px-3 py-1.5 text-[14px] font-semibold text-[#2d3135]">
                     <CalendarDays className="h-4 w-4 text-[#006c49]" />
                     {analyticsMonth.toLocaleDateString("en-US", {
                       month: "long",
@@ -2418,10 +2429,10 @@ export default function Page() {
                   ].map(({ label, value, icon: Icon }) => (
                     <div
                       key={label}
-                      className="rounded-xl bg-white p-4 shadow-sm"
+                      className="rounded-xl bg-[#fafafc] p-4 shadow-sm"
                     >
                       <Icon className="h-5 w-5 text-[#006c49]" />
-                      <div className="mt-3 text-[24px] font-semibold tracking-[-0.03em] text-[#191c1e]">
+                      <div className="mt-3 text-[24px] font-semibold tracking-[-0.03em] text-[#2d3135]">
                         {value}
                       </div>
                       <div className="mt-1 text-[11px] font-medium text-[#77767e]">
@@ -2431,9 +2442,9 @@ export default function Page() {
                   ))}
                 </div>
 
-                <section className="rounded-xl bg-white p-4 shadow-sm">
+                <section className="rounded-xl bg-[#fafafc] p-4 shadow-sm">
                   <div className="flex items-center justify-between">
-                    <h2 className="text-[16px] font-semibold text-[#191c1e]">
+                    <h2 className="text-[16px] font-semibold text-[#2d3135]">
                       Completed by category
                     </h2>
                     <span className="text-[11px] text-[#77767e]">
@@ -2472,8 +2483,8 @@ export default function Page() {
                           }}
                           aria-label={`${analytics.completedThisMonth} completed tasks by category`}
                         >
-                          <div className="absolute inset-4 flex flex-col items-center justify-center rounded-full bg-white text-center">
-                            <span className="text-[20px] font-semibold text-[#191c1e]">
+                          <div className="absolute inset-4 flex flex-col items-center justify-center rounded-full bg-[#fafafc] text-center">
+                            <span className="text-[20px] font-semibold text-[#2d3135]">
                               {analytics.completedThisMonth}
                             </span>
                             <span className="text-[10px] text-[#77767e]">
@@ -2526,10 +2537,10 @@ export default function Page() {
                   </div>
                 </section>
 
-                <section className="rounded-xl bg-white p-4 shadow-sm">
+                <section className="rounded-xl bg-[#fafafc] p-4 shadow-sm">
                   <div className="flex items-start justify-between gap-3">
                     <div>
-                      <h2 className="text-[16px] font-semibold text-[#191c1e]">
+                      <h2 className="text-[16px] font-semibold text-[#2d3135]">
                         {currentMonthCalendar.label} activity
                       </h2>
                       <p className="mt-1 text-[11px] text-[#77767e]">
@@ -2613,9 +2624,9 @@ export default function Page() {
                   )}
                 </section>
 
-                <section className="rounded-xl bg-white p-4 shadow-sm">
+                <section className="rounded-xl bg-[#fafafc] p-4 shadow-sm">
                   <div className="flex items-center justify-between">
-                    <h2 className="text-[16px] font-semibold text-[#191c1e]">
+                    <h2 className="text-[16px] font-semibold text-[#2d3135]">
                       Monthly completion rate
                     </h2>
                     <div className="flex items-center gap-1">
@@ -2627,7 +2638,7 @@ export default function Page() {
                       >
                         <ChevronLeft className="h-4 w-4" />
                       </button>
-                      <span className="min-w-10 text-center text-[12px] font-semibold text-[#191c1e]">
+                      <span className="min-w-10 text-center text-[12px] font-semibold text-[#2d3135]">
                         {analyticsYear}
                       </span>
                       <button
@@ -2649,8 +2660,8 @@ export default function Page() {
                         className={[
                           "flex-1 rounded-md px-2 py-1.5 text-[10px] font-semibold transition-colors",
                           analyticsHalf === half
-                            ? "bg-white text-[#006c49] shadow-sm"
-                            : "text-[#77767e] hover:text-[#191c1e]",
+                            ? "bg-[#fafafc] text-[#006c49] shadow-sm"
+                            : "text-[#77767e] hover:text-[#2d3135]",
                         ].join(" ")}
                       >
                         {half === "first"
@@ -2690,10 +2701,10 @@ export default function Page() {
                 <button
                   type="button"
                   onClick={() => setShowDeletedTasks(true)}
-                  className="flex items-center justify-between rounded-xl bg-white p-4 text-left shadow-sm transition-colors hover:bg-[#fbfcfd]"
+                  className="flex items-center justify-between rounded-xl bg-[#fafafc] p-4 text-left shadow-sm transition-colors hover:bg-[#fbfcfd]"
                 >
                   <span>
-                    <span className="block text-[16px] font-semibold text-[#191c1e]">
+                    <span className="block text-[16px] font-semibold text-[#2d3135]">
                       Recently deleted
                     </span>
                     <span className="mt-1 block text-[11px] text-[#77767e]">
@@ -2705,13 +2716,13 @@ export default function Page() {
                   <ChevronRight className="h-5 w-5 text-[#46464d]" />
                 </button>
 
-                <section className="monthly-export-card rounded-xl bg-gradient-to-r from-[#6cf8bb]/20 via-white to-white p-4 shadow-sm">
+                <section className="monthly-export-card rounded-xl bg-gradient-to-r from-[#6cf8bb]/20 via-[#f3f5f1] to-[#f3f5f1] p-4 shadow-sm">
                   <div className="flex items-center gap-3">
                     <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#e8f2f0] text-[#006c49]">
                       <TrendingUp className="h-5 w-5" />
                     </div>
                     <div className="min-w-0 flex-1">
-                      <h2 className="text-[14px] font-semibold text-[#191c1e]">
+                      <h2 className="text-[14px] font-semibold text-[#2d3135]">
                         Monthly cadence cleared
                       </h2>
                       <p className="mt-1 text-[11px] leading-relaxed text-[#77767e]">
@@ -2726,7 +2737,7 @@ export default function Page() {
                     <button
                       type="button"
                       onClick={exportMonthlyReport}
-                      className="monthly-export-button inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-[#080c21] px-3 py-2 text-[11px] font-semibold text-white transition-colors hover:bg-[#1e2238]"
+                      className="monthly-export-button inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-[#2d3135] px-3 py-2 text-[11px] font-semibold text-white transition-colors hover:bg-[#1e2238]"
                     >
                       <Download className="h-3.5 w-3.5" />
                       Export
@@ -2793,13 +2804,13 @@ export default function Page() {
               </div>
             </div>
 
-            <div className="rounded-xl bg-white p-3 shadow-sm">
+            <div className="rounded-xl bg-[#fafafc] p-3 shadow-sm">
               <div className="flex items-center gap-2 rounded-lg bg-[#f2f4f6] px-3 py-2">
                 <Search className="h-[18px] w-[18px] text-[#77767e]" />
                 <input
                   value={doneSearch}
                   onChange={(event) => setDoneSearch(event.target.value)}
-                  className="w-full bg-transparent text-[14px] text-[#191c1e] placeholder:text-[#77767e] focus:outline-none"
+                  className="w-full bg-transparent text-[14px] text-[#2d3135] placeholder:text-[#77767e] focus:outline-none"
                   placeholder="Search completed tasks..."
                 />
                 {doneSearch && (
@@ -2807,7 +2818,7 @@ export default function Page() {
                     type="button"
                     aria-label="Clear completed task search"
                     onClick={() => setDoneSearch("")}
-                    className="search-clear-button rounded-full p-1 text-[#77767e] hover:bg-[#e6e8ea] hover:text-[#191c1e]"
+                    className="search-clear-button rounded-full p-1 text-[#77767e] hover:bg-[#e6e8ea] hover:text-[#2d3135]"
                   >
                     <X className="h-4 w-4" />
                   </button>
@@ -2834,7 +2845,7 @@ export default function Page() {
                       className={[
                         "shrink-0 rounded-full px-3 py-1.5 text-[11px] font-medium transition-all",
                         doneFilter === filter
-                          ? "bg-[#080c21] text-white shadow-sm"
+                          ? "bg-[#2d3135] text-white shadow-sm"
                           : "bg-[#f2f4f6] text-[#46464d] hover:bg-[#eceef0]",
                       ].join(" ")}
                     >
@@ -2854,11 +2865,11 @@ export default function Page() {
             </div>
 
             {groupedCompleted.length === 0 ? (
-              <div className="flex flex-col items-center justify-center rounded-xl bg-white p-8 text-center shadow-sm">
+              <div className="flex flex-col items-center justify-center rounded-xl bg-[#fafafc] p-8 text-center shadow-sm">
                 <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[#f2f4f6] text-[#46464d]">
                   <FolderSearch className="h-[24px] w-[24px]" />
                 </div>
-                <h4 className="mt-3 text-[18px] font-semibold text-[#191c1e]">
+                <h4 className="mt-3 text-[18px] font-semibold text-[#2d3135]">
                   No matching completed tasks
                 </h4>
                 <p className="mt-1 text-[12px] text-[#77767e]">
@@ -2882,7 +2893,7 @@ export default function Page() {
                       {group.items.map((item) => (
                         <article
                           key={item.id}
-                          className="rounded-xl bg-white p-3 shadow-sm transition-all"
+                          className="rounded-xl bg-[#fafafc] p-3 shadow-sm transition-all"
                         >
                           <div className="flex items-start gap-3">
                             <button
@@ -2923,7 +2934,7 @@ export default function Page() {
                                     item.id,
                                   )
                                 }
-                                className="done-restore-button rounded-lg p-1.5 text-[#46464d] hover:bg-[#f2f4f6] hover:text-[#191c1e]"
+                                className="done-restore-button rounded-lg p-1.5 text-[#46464d] hover:bg-[#f2f4f6] hover:text-[#2d3135]"
                                 title="Restore task"
                               >
                                 <Undo2 className="h-[18px] w-[18px]" />
@@ -2964,7 +2975,7 @@ export default function Page() {
               </div>
             )}
 
-            <div className="efficiency-insight-card rounded-xl bg-gradient-to-r from-[#6cf8bb]/20 via-white to-white p-4 shadow-sm">
+            <div className="efficiency-insight-card rounded-xl bg-gradient-to-r from-[#6cf8bb]/20 via-[#f3f5f1] to-[#f3f5f1] p-4 shadow-sm">
               <div className="flex items-center gap-3">
                 <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[#6ffbbe] text-[#002113] shadow-sm">
                   <TrendingUp className="h-[24px] w-[24px]" />
@@ -2973,7 +2984,7 @@ export default function Page() {
                   <div className="text-[10px] font-bold uppercase tracking-[0.08em] text-[#006c49]">
                     Efficiency Surge
                   </div>
-                  <p className="mt-1 text-[14px] font-semibold leading-tight text-[#191c1e]">
+                  <p className="mt-1 text-[14px] font-semibold leading-tight text-[#2d3135]">
                     You&apos;re 23% more productive than last month!
                   </p>
                   <p className="mt-1 text-[12px] text-[#77767e]">
@@ -2988,7 +2999,7 @@ export default function Page() {
 
       <nav className="fixed inset-x-0 bottom-0 z-50 pointer-events-none pb-safe">
         <div className="mx-auto max-w-[480px] px-5 pb-4 pt-2">
-          <div className="pointer-events-auto flex h-16 items-center justify-around rounded-full bg-white/90 px-4 shadow-[0_12px_32px_-6px_rgba(30,34,56,0.12),0_4px_12px_-2px_rgba(30,34,56,0.04)] backdrop-blur-xl">
+          <div className="pointer-events-auto flex h-16 items-center justify-around rounded-full bg-[#fafafc]/90 px-4 shadow-[0_12px_32px_-6px_rgba(30,34,56,0.12),0_4px_12px_-2px_rgba(30,34,56,0.04)] backdrop-blur-xl">
             <button
               type="button"
               onClick={() => {
