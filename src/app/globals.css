@@ -216,7 +216,7 @@ input {
 }
 
 .app-dark .cancel-task-button:hover {
-  color: #1e2238;
+  color: #f4f7ff;
 }
 
 .app-dark .search-clear-button:hover,
@@ -236,6 +236,10 @@ input {
 .app-dark .done-restore-button:hover,
 .app-dark .done-restore-button:hover svg {
   color: rgb(30, 34, 56);
+}
+
+.app-dark .done-restore-button:hover {
+  background-color: #6cf8bb;
 }
 
 .app-dark .flow-insight-card,
@@ -371,6 +375,13 @@ input {
   color: rgb(30, 34, 56);
 }
 
+.app-dark .theme-mode-button:hover,
+.app-dark .theme-mode-button:hover svg {
+  border-color: #6cf8bb;
+  background-color: #6cf8bb;
+  color: #1e2238;
+}
+
 .notification-trigger,
 .notification-trigger svg,
 .task-calendar-nav,
@@ -442,9 +453,15 @@ input {
 }
 
 .app-dark .task-menu-trigger:hover,
+.app-dark .task-menu-trigger:hover svg {
+  border-color: #464d6b;
+  background-color: #30364f;
+  color: #f4f7ff;
+}
+
 .app-dark .edit-task-menu:hover,
 .app-dark .edit-task-menu:hover svg {
-  color: #1e2238;
+  color: #f4f7ff;
 }
 
 .app-dark [class*="border-\[\#006c49\]"] {

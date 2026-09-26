@@ -1515,7 +1515,7 @@ export default function Page() {
               }
               onClick={() => setIsDarkMode((darkMode) => !darkMode)}
               className={[
-                "rounded-full border p-2 transition-colors",
+                "theme-mode-button rounded-full border p-2 transition-colors",
                 isDarkMode
                   ? "border-[#39415e] bg-[#1e2238] text-[#6cf8bb] hover:bg-[#282e47]"
                   : "border-[#c7cbd0] bg-[#fafafc] text-[#2d3135] hover:bg-[#f2f4f6]",
@@ -2220,7 +2220,7 @@ export default function Page() {
                     key={task.id}
                     className="relative overflow-visible rounded-xl p-4 shadow-sm transition-all duration-300 hover:shadow-md"
                     style={{
-                      background: `linear-gradient(to right, ${task.priority === "High" ? (isDarkMode ? "#ff6b6b" : "#ba1a1a") : isDarkMode ? "#6cf8bb" : "#006c49"} 0 6px, ${isDarkMode ? "#1e2238" : "#ffffff"} 6px 100%)`,
+                      background: `linear-gradient(to right, ${task.priority === "High" ? (isDarkMode ? "#ff6b6b" : "#ba1a1a") : isDarkMode ? "#6cf8bb" : "#006c49"} 0 6px, ${isDarkMode ? "#1e2238" : "#f3f5f1"} 6px 100%)`,
                     }}
                   >
                     <div className="flex items-start gap-3">
