@@ -19,6 +19,7 @@ import {
   FolderSearch,
   Heart,
   History,
+  LogOut,
   MoreVertical,
   Moon,
   Pencil,
@@ -324,6 +325,7 @@ export default function Page() {
   const skipCloudSaveRef = useRef(false);
   const [showDeletedTasks, setShowDeletedTasks] = useState(false);
   const [isDeleteAllConfirmOpen, setIsDeleteAllConfirmOpen] = useState(false);
+  const [isSignOutConfirmOpen, setIsSignOutConfirmOpen] = useState(false);
   const [selectedDeletedIds, setSelectedDeletedIds] = useState<number[]>([]);
   const [doneActionConfirm, setDoneActionConfirm] = useState<{
     action: "restore" | "delete";
@@ -1146,8 +1148,8 @@ export default function Page() {
     document.save(`tvertask-${monthKey}.pdf`);
   };
   const currentMonthCalendar = useMemo(() => {
-    const year = currentTime.getFullYear();
-    const month = currentTime.getMonth();
+    const year = analyticsMonth.getFullYear();
+    const month = analyticsMonth.getMonth();
     const daysInMonth = new Date(year, month + 1, 0).getDate();
     const firstDayOffset = (new Date(year, month, 1).getDay() + 6) % 7;
     const completedTasksThisMonth = completedList.filter((task) => {
@@ -1179,7 +1181,7 @@ export default function Page() {
       ).length;
 
     return {
-      label: currentTime.toLocaleDateString("en-US", {
+      label: analyticsMonth.toLocaleDateString("en-US", {
         month: "long",
         year: "numeric",
       }),
@@ -1201,7 +1203,7 @@ export default function Page() {
         }),
       ],
     };
-  }, [completedList, currentTime, taskList]);
+  }, [analyticsMonth, completedList, taskList]);
   const selectedCalendarTasks = selectedCalendarDay
     ? (currentMonthCalendar.days.find((day) => day?.key === selectedCalendarDay)
         ?.taskTitles ?? [])
@@ -1444,9 +1446,14 @@ export default function Page() {
                 aria-label={`Notifications${overdueTasks.length ? `, ${overdueTasks.length} overdue` : ""}`}
                 aria-expanded={isNotificationsOpen}
                 onClick={() => setIsNotificationsOpen((open) => !open)}
-                className="notification-trigger relative rounded-full p-2 text-[#46464d] transition-colors hover:bg-[#eceef0] hover:text-[#191c1e]"
+                className={[
+                  "notification-trigger relative rounded-full border p-2 transition-colors",
+                  isDarkMode
+                    ? "border-[#39415e] bg-[#1e2238] text-[#6cf8bb] hover:bg-[#282e47]"
+                    : "border-[#c7cbd0] bg-white text-[#080c21] hover:bg-[#f2f4f6]",
+                ].join(" ")}
               >
-                <Bell className="h-[19px] w-[19px]" />
+                <Bell className="h-4 w-4" />
                 {overdueTasks.length > 0 && (
                   <span className="absolute right-0.5 top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#ba1a1a] px-1 text-[9px] font-bold text-white">
                     {overdueTasks.length > 9 ? "9+" : overdueTasks.length}
@@ -1511,15 +1518,59 @@ export default function Page() {
             </button>
             <button
               type="button"
-              onClick={() => void signOut()}
+              onClick={() => setIsSignOutConfirmOpen(true)}
               title={`Sign out ${user.email ?? ""}`}
-              className="rounded-full border border-[#c7cbd0] bg-white px-2.5 py-2 text-[10px] font-semibold text-[#46464d] transition-colors hover:bg-[#f2f4f6]"
+              className={[
+                "rounded-full border p-2 transition-colors",
+                isDarkMode
+                  ? "border-[#39415e] bg-[#1e2238] hover:bg-[#282e47]"
+                  : "border-[#c7cbd0] bg-white hover:bg-[#f2f4f6]",
+              ].join(" ")}
             >
-              Sign out
+              <LogOut className="h-4 w-4 text-[#ba1a1a]" />
             </button>
           </div>
         </div>
       </header>
+
+      {isSignOutConfirmOpen && (
+        <div
+          className="modal-backdrop fixed inset-0 z-[90] flex items-center justify-center bg-[#080c21]/35 px-5"
+          onClick={() => setIsSignOutConfirmOpen(false)}
+          role="presentation"
+        >
+          <div
+            className="w-full max-w-[320px] rounded-xl bg-white p-5 shadow-[0_16px_40px_rgba(25,28,30,0.2)]"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <p className="text-[15px] font-semibold text-[#191c1e]">
+              Are you sure you want to sign out?
+            </p>
+            <p className="mt-2 text-[12px] leading-relaxed text-[#77767e]">
+              You will need to sign in again to access your tasks.
+            </p>
+            <div className="mt-5 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setIsSignOutConfirmOpen(false)}
+                className="rounded-md px-3 py-2 text-[11px] font-semibold text-[#46464d] hover:bg-[#eceef0]"
+              >
+                No
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setIsSignOutConfirmOpen(false);
+                  void signOut();
+                }}
+                className="rounded-md bg-[#ba1a1a] px-3 py-2 text-[11px] font-semibold text-white hover:bg-[#9b1515]"
+              >
+                Yes, sign out
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       <main className="mx-auto flex min-h-screen w-full max-w-[480px] flex-col bg-[#f7f9fb] px-5 pb-32 pt-20">
         {showDeletedTasks &&
@@ -2386,7 +2437,7 @@ export default function Page() {
                       Completed by category
                     </h2>
                     <span className="text-[11px] text-[#77767e]">
-                      {completedList.length} total
+                      {analytics.completedThisMonth} total
                     </span>
                   </div>
                   <div className="mt-4 flex items-center gap-4">
@@ -2419,11 +2470,11 @@ export default function Page() {
                               )
                               .stops.join(", ")})`,
                           }}
-                          aria-label={`${completedList.length} completed tasks by category`}
+                          aria-label={`${analytics.completedThisMonth} completed tasks by category`}
                         >
                           <div className="absolute inset-4 flex flex-col items-center justify-center rounded-full bg-white text-center">
                             <span className="text-[20px] font-semibold text-[#191c1e]">
-                              {completedList.length}
+                              {analytics.completedThisMonth}
                             </span>
                             <span className="text-[10px] text-[#77767e]">
                               Tasks
