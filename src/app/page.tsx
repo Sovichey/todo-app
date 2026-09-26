@@ -14,6 +14,8 @@ import {
   ChevronLeft,
   ChevronRight,
   Download,
+  Eye,
+  EyeOff,
   FolderSearch,
   Heart,
   History,
@@ -279,7 +281,10 @@ type PersistedActivity = {
   isDarkMode?: boolean;
 };
 
-type CloudActivity = Pick<PersistedActivity, "taskList" | "completedList" | "deletedList">;
+type CloudActivity = Pick<
+  PersistedActivity,
+  "taskList" | "completedList" | "deletedList"
+>;
 
 export default function Page() {
   const [user, setUser] = useState<User | null>(null);
@@ -290,6 +295,7 @@ export default function Page() {
   const [authError, setAuthError] = useState("");
   const [authMessage, setAuthMessage] = useState("");
   const [isAuthSubmitting, setIsAuthSubmitting] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
   const [activeTab, setActiveTab] = useState<"new-task" | "done" | "analytics">(
     "new-task",
   );
@@ -392,7 +398,9 @@ export default function Page() {
     if (result.error) {
       setAuthError(result.error.message);
     } else if (authMode === "sign-up" && !result.data.session) {
-      setAuthMessage("Account created. Check your email to confirm your account, then sign in.");
+      setAuthMessage(
+        "Account created. Check your email to confirm your account, then sign in.",
+      );
     }
     setIsAuthSubmitting(false);
   };
@@ -406,59 +414,59 @@ export default function Page() {
     }
   };
 
-  const applyActivity = useCallback((
-    parsedActivity: PersistedActivity,
-    includePreferences = true,
-  ) => {
-    if (includePreferences) {
-      if (parsedActivity.activeTab) setActiveTab(parsedActivity.activeTab);
-      if (typeof parsedActivity.showDeletedTasks === "boolean") {
-        setShowDeletedTasks(parsedActivity.showDeletedTasks);
+  const applyActivity = useCallback(
+    (parsedActivity: PersistedActivity, includePreferences = true) => {
+      if (includePreferences) {
+        if (parsedActivity.activeTab) setActiveTab(parsedActivity.activeTab);
+        if (typeof parsedActivity.showDeletedTasks === "boolean") {
+          setShowDeletedTasks(parsedActivity.showDeletedTasks);
+        }
+        if (typeof parsedActivity.isDarkMode === "boolean") {
+          setIsDarkMode(parsedActivity.isDarkMode);
+        }
       }
-      if (typeof parsedActivity.isDarkMode === "boolean") {
-        setIsDarkMode(parsedActivity.isDarkMode);
+      if (Array.isArray(parsedActivity.taskList)) {
+        setTaskList(
+          parsedActivity.taskList.map((task) => {
+            const priority = normalizePriority(task.priority);
+            return {
+              ...task,
+              createdMonth: normalizeCreatedMonth(task.createdMonth),
+              createdAt: normalizeCreatedAt(task.createdAt),
+              priority,
+              urgent: task.urgent || priority === "High",
+            };
+          }),
+        );
       }
-    }
-    if (Array.isArray(parsedActivity.taskList)) {
-      setTaskList(
-        parsedActivity.taskList.map((task) => {
-          const priority = normalizePriority(task.priority);
-          return {
+      if (Array.isArray(parsedActivity.completedList)) {
+        setCompletedList(
+          parsedActivity.completedList.map((task) => ({
             ...task,
+            priority: normalizePriority(task.priority) ?? "Low",
             createdMonth: normalizeCreatedMonth(task.createdMonth),
-            createdAt: normalizeCreatedAt(task.createdAt),
-            priority,
-            urgent: task.urgent || priority === "High",
-          };
-        }),
-      );
-    }
-    if (Array.isArray(parsedActivity.completedList)) {
-      setCompletedList(
-        parsedActivity.completedList.map((task) => ({
-          ...task,
-          priority: normalizePriority(task.priority) ?? "Low",
-          createdMonth: normalizeCreatedMonth(task.createdMonth),
-          addedAt: normalizeCreatedAt(task.addedAt),
-          completedAtExact: normalizeCreatedAt(task.completedAtExact),
-          completedMonth: normalizeCompletedMonth(task.completedMonth),
-          group: task.completedAtExact
-            ? getCompletionGroup(task.completedAtExact)
-            : task.group,
-        })),
-      );
-    }
-    if (Array.isArray(parsedActivity.deletedList)) {
-      setDeletedList(
-        parsedActivity.deletedList.filter((task) => {
-          const deletedAt = new Date(task.deletedAt).getTime();
-          return (
-            !Number.isNaN(deletedAt) && Date.now() - deletedAt < 30 * 86400000
-          );
-        }),
-      );
-    }
-  }, []);
+            addedAt: normalizeCreatedAt(task.addedAt),
+            completedAtExact: normalizeCreatedAt(task.completedAtExact),
+            completedMonth: normalizeCompletedMonth(task.completedMonth),
+            group: task.completedAtExact
+              ? getCompletionGroup(task.completedAtExact)
+              : task.group,
+          })),
+        );
+      }
+      if (Array.isArray(parsedActivity.deletedList)) {
+        setDeletedList(
+          parsedActivity.deletedList.filter((task) => {
+            const deletedAt = new Date(task.deletedAt).getTime();
+            return (
+              !Number.isNaN(deletedAt) && Date.now() - deletedAt < 30 * 86400000
+            );
+          }),
+        );
+      }
+    },
+    [],
+  );
 
   useEffect(() => {
     let isCancelled = false;
@@ -1268,7 +1276,9 @@ export default function Page() {
     return (
       <main className="flex min-h-screen items-center justify-center bg-[#f7f9fb] px-5">
         <div className="w-full max-w-sm rounded-2xl bg-white p-6 text-center shadow-sm">
-          <h1 className="text-xl font-semibold text-[#191c1e]">Supabase is not configured</h1>
+          <h1 className="text-xl font-semibold text-[#191c1e]">
+            Supabase is not configured
+          </h1>
           <p className="mt-2 text-sm leading-relaxed text-[#77767e]">
             Add the Supabase environment variables and restart the app.
           </p>
@@ -1292,12 +1302,19 @@ export default function Page() {
               width={48}
               height={48}
             />
-            <h1 className="mt-3 text-2xl font-semibold text-[#191c1e]">Welcome to TverTask</h1>
+            <h1 className="mt-3 text-2xl font-semibold text-[#191c1e]">
+              Welcome to TverTask
+            </h1>
             <p className="mt-1 text-sm text-[#77767e]">
-              {authMode === "sign-in" ? "Sign in to access your tasks." : "Create your private task account."}
+              {authMode === "sign-in"
+                ? "Sign in to access your tasks."
+                : "Create your private task account."}
             </p>
           </div>
-          <label className="mt-6 block text-xs font-semibold text-[#46464d]" htmlFor="auth-email">
+          <label
+            className="mt-6 block text-xs font-semibold text-[#46464d]"
+            htmlFor="auth-email"
+          >
             Email
           </label>
           <input
@@ -1309,38 +1326,69 @@ export default function Page() {
             className="mt-1.5 w-full rounded-lg border border-[#d8dce0] px-3 py-2.5 text-sm outline-none focus:border-[#006c49]"
             autoComplete="email"
           />
-          <label className="mt-4 block text-xs font-semibold text-[#46464d]" htmlFor="auth-password">
+          <label
+            className="mt-4 block text-xs font-semibold text-[#46464d]"
+            htmlFor="auth-password"
+          >
             Password
           </label>
-          <input
-            id="auth-password"
-            required
-            minLength={6}
-            type="password"
-            value={authPassword}
-            onChange={(event) => setAuthPassword(event.target.value)}
-            className="mt-1.5 w-full rounded-lg border border-[#d8dce0] px-3 py-2.5 text-sm outline-none focus:border-[#006c49]"
-            autoComplete={authMode === "sign-in" ? "current-password" : "new-password"}
-          />
-          {authError && <p className="mt-3 text-xs text-[#ba1a1a]">{authError}</p>}
-          {authMessage && <p className="mt-3 text-xs text-[#006c49]">{authMessage}</p>}
+          <div className="relative mt-1.5">
+            <input
+              id="auth-password"
+              required
+              minLength={6}
+              type={showPassword ? "text" : "password"}
+              value={authPassword}
+              onChange={(event) => setAuthPassword(event.target.value)}
+              className="w-full rounded-lg border border-[#d8dce0] py-2.5 pl-3 pr-10 text-sm outline-none focus:border-[#006c49]"
+              autoComplete={
+                authMode === "sign-in" ? "current-password" : "new-password"
+              }
+            />
+            <button
+              type="button"
+              onClick={() => setShowPassword((prev) => !prev)}
+              className="absolute inset-y-0 right-0 flex items-center px-3 text-[#77767e] hover:text-[#191c1e]"
+              aria-label={showPassword ? "Hide password" : "Show password"}
+            >
+              {showPassword ? (
+                <Eye className="h-4 w-4" />
+              ) : (
+                <EyeOff className="h-4 w-4" />
+              )}
+            </button>
+          </div>
+          {authError && (
+            <p className="mt-3 text-xs text-[#ba1a1a]">{authError}</p>
+          )}
+          {authMessage && (
+            <p className="mt-3 text-xs text-[#006c49]">{authMessage}</p>
+          )}
           <button
             type="submit"
             disabled={isAuthSubmitting}
             className="mt-5 w-full rounded-lg bg-[#006c49] px-4 py-2.5 text-sm font-semibold text-white transition-opacity disabled:cursor-wait disabled:opacity-60"
           >
-            {isAuthSubmitting ? "Please wait..." : authMode === "sign-in" ? "Sign in" : "Create account"}
+            {isAuthSubmitting
+              ? "Please wait..."
+              : authMode === "sign-in"
+                ? "Sign in"
+                : "Create account"}
           </button>
           <button
             type="button"
             onClick={() => {
-              setAuthMode((mode) => (mode === "sign-in" ? "sign-up" : "sign-in"));
+              setAuthMode((mode) =>
+                mode === "sign-in" ? "sign-up" : "sign-in",
+              );
               setAuthError("");
               setAuthMessage("");
             }}
             className="mt-4 w-full text-center text-xs font-semibold text-[#006c49]"
           >
-            {authMode === "sign-in" ? "Create a new account" : "I already have an account"}
+            {authMode === "sign-in"
+              ? "Create a new account"
+              : "I already have an account"}
           </button>
         </form>
       </main>
