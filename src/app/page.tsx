@@ -88,15 +88,6 @@ type DeletedTask = {
   deletedAt: string;
 };
 
-const filters = [
-  "All",
-  "Work",
-  "Personal",
-  "People",
-  "Strategy",
-  "Audit",
-  "Maintenance",
-] as const;
 const doneFilters = [
   "All",
   "Work",
@@ -305,6 +296,9 @@ export default function Page() {
   const [authMessage, setAuthMessage] = useState("");
   const [isAuthSubmitting, setIsAuthSubmitting] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
+  const [isPasswordRecovery, setIsPasswordRecovery] = useState(false);
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmNewPassword, setConfirmNewPassword] = useState("");
   const [activeTab, setActiveTab] = useState<"new-task" | "done" | "analytics">(
     "new-task",
   );
@@ -316,8 +310,6 @@ export default function Page() {
   const [newTaskDeadlineTime, setNewTaskDeadlineTime] = useState("");
   const [newTaskType, setNewTaskType] = useState<Category | "">("");
   const [newTaskPriority, setNewTaskPriority] = useState<Priority | "">("");
-  const [activeFilter, setActiveFilter] =
-    useState<(typeof filters)[number]>("All");
   const [doneFilter, setDoneFilter] =
     useState<(typeof doneFilters)[number]>("All");
   const [newTaskSearch, setNewTaskSearch] = useState("");
@@ -378,7 +370,12 @@ export default function Page() {
     };
 
     void loadSession();
-    const { data } = supabase.auth.onAuthStateChange((_event, session) => {
+    const { data } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === "PASSWORD_RECOVERY") {
+        setIsPasswordRecovery(true);
+        setAuthError("");
+        setAuthMessage("");
+      }
       setUser(session?.user ?? null);
       setAuthReady(true);
     });
@@ -414,6 +411,58 @@ export default function Page() {
       setAuthMessage(
         "Account created. Check your email to confirm your account, then sign in.",
       );
+    }
+    setIsAuthSubmitting(false);
+  };
+
+  const requestPasswordReset = async () => {
+    if (!supabase) return;
+
+    setIsAuthSubmitting(true);
+    setAuthError("");
+    setAuthMessage("");
+
+    const { error } = await supabase.auth.resetPasswordForEmail(
+      authEmail.trim(),
+      {
+        redirectTo: window.location.origin,
+      },
+    );
+
+    if (error) {
+      setAuthError(error.message);
+    } else {
+      setAuthMessage(
+        "If an account exists for this email, we sent a password reset link.",
+      );
+    }
+    setIsAuthSubmitting(false);
+  };
+
+  const updatePassword = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!supabase) return;
+
+    if (newPassword !== confirmNewPassword) {
+      setAuthError("Passwords do not match.");
+      return;
+    }
+
+    setIsAuthSubmitting(true);
+    setAuthError("");
+    setAuthMessage("");
+
+    const { error } = await supabase.auth.updateUser({
+      password: newPassword,
+    });
+
+    if (error) {
+      setAuthError(error.message);
+    } else {
+      setIsPasswordRecovery(false);
+      setNewPassword("");
+      setConfirmNewPassword("");
+      setAuthMessage("Your password has been updated. You are now signed in.");
     }
     setIsAuthSubmitting(false);
   };
@@ -687,8 +736,6 @@ export default function Page() {
 
     return taskList
       .filter((task) => {
-        const matchesFilter =
-          activeFilter === "All" || task.category === activeFilter;
         const searchableTask = [
           task.title,
           task.category,
@@ -701,7 +748,7 @@ export default function Page() {
           .toLowerCase();
         const matchesSearch =
           !lowerQuery || searchableTask.includes(lowerQuery);
-        return matchesFilter && matchesSearch;
+        return matchesSearch;
       })
       .sort((firstTask, secondTask) => {
         const firstDeadline = firstTask.date
@@ -722,7 +769,7 @@ export default function Page() {
         if (secondDeadline === null) return -1;
         return firstDeadline - secondDeadline;
       });
-  }, [activeFilter, newTaskSearch, taskList]);
+  }, [newTaskSearch, taskList]);
 
   const groupedCompleted = useMemo(() => {
     const groups: Array<{ label: string; items: CompletedTask[] }> = [
@@ -1300,6 +1347,78 @@ export default function Page() {
     );
   }
 
+  if (isPasswordRecovery && user) {
+    return (
+      <main className="flex min-h-screen items-center justify-center bg-[#eff2f5] px-5">
+        <form
+          onSubmit={updatePassword}
+          className="w-full max-w-sm rounded-2xl bg-[#fafafc] p-6 shadow-sm"
+        >
+          <div className="text-center">
+            <Image
+              alt="TverTask App Logo"
+              className="mx-auto h-12 w-12 rounded-full object-cover"
+              src="/LogoTverTask.png"
+              width={48}
+              height={48}
+            />
+            <h1 className="mt-3 text-2xl font-semibold text-[#2d3135]">
+              Reset your password
+            </h1>
+            <p className="mt-1 text-sm text-[#77767e]">
+              Choose a new password for your account.
+            </p>
+          </div>
+          <label
+            className="mt-6 block text-xs font-semibold text-[#46464d]"
+            htmlFor="new-password"
+          >
+            New password
+          </label>
+          <input
+            id="new-password"
+            required
+            minLength={6}
+            type="password"
+            value={newPassword}
+            onChange={(event) => setNewPassword(event.target.value)}
+            className="mt-1.5 w-full rounded-lg border border-[#d8dce0] px-3 py-2.5 text-sm outline-none focus:border-[#006c49]"
+            autoComplete="new-password"
+          />
+          <label
+            className="mt-4 block text-xs font-semibold text-[#46464d]"
+            htmlFor="confirm-new-password"
+          >
+            Confirm new password
+          </label>
+          <input
+            id="confirm-new-password"
+            required
+            minLength={6}
+            type="password"
+            value={confirmNewPassword}
+            onChange={(event) => setConfirmNewPassword(event.target.value)}
+            className="mt-1.5 w-full rounded-lg border border-[#d8dce0] px-3 py-2.5 text-sm outline-none focus:border-[#006c49]"
+            autoComplete="new-password"
+          />
+          {authError && (
+            <p className="mt-3 text-xs text-[#ba1a1a]">{authError}</p>
+          )}
+          {authMessage && (
+            <p className="mt-3 text-xs text-[#006c49]">{authMessage}</p>
+          )}
+          <button
+            type="submit"
+            disabled={isAuthSubmitting}
+            className="mt-5 w-full rounded-lg bg-[#006c49] px-4 py-2.5 text-sm font-semibold text-white transition-opacity disabled:cursor-wait disabled:opacity-60"
+          >
+            {isAuthSubmitting ? "Updating..." : "Update password"}
+          </button>
+        </form>
+      </main>
+    );
+  }
+
   if (!user) {
     return (
       <main className="flex min-h-screen items-center justify-center bg-[#eff2f5] px-5">
@@ -1388,6 +1507,16 @@ export default function Page() {
                 ? "Sign in"
                 : "Create account"}
           </button>
+          {authMode === "sign-in" && (
+            <button
+                type="button"
+                disabled={isAuthSubmitting}
+                onClick={() => void requestPasswordReset()}
+                className="mt-3 w-full text-center text-xs font-semibold text-[#006c49] disabled:opacity-60"
+            >
+                Forgot your password?
+            </button>
+          )}
           <button
             type="button"
             onClick={() => {
@@ -2158,19 +2287,19 @@ export default function Page() {
                     "empty-state-icon mb-3 flex h-14 w-14 items-center justify-center rounded-full bg-[#6cf8bb] text-[#006c49]",
                   ].join(" ")}
                 >
-                  {newTaskSearch.trim() || activeFilter !== "All" ? (
+                  {newTaskSearch.trim() ? (
                     <FolderSearch className="h-[30px] w-[30px]" />
                   ) : (
                     <CheckCircle2 className="h-[32px] w-[32px]" />
                   )}
                 </div>
                 <h3 className="text-[18px] font-semibold text-[#2d3135]">
-                  {newTaskSearch.trim() || activeFilter !== "All"
+                  {newTaskSearch.trim()
                     ? "No matching tasks found"
                     : "You are all caught up!"}
                 </h3>
                 <p className="mt-1 max-w-[260px] text-[14px] text-[#46464d]">
-                  {newTaskSearch.trim() || activeFilter !== "All"
+                  {newTaskSearch.trim()
                     ? "Try a different search term or choose another filter."
                     : "All focus tasks have been achieved. Enjoy your momentum or plan ahead."}
                 </p>
