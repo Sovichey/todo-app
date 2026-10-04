@@ -2149,44 +2149,6 @@ export default function Page() {
                   </>
                 )}
               </div>
-              <div className="mt-3 flex items-center gap-1">
-                <button
-                  type="button"
-                  aria-label="Scroll task types left"
-                  onClick={() => moveFilters("left")}
-                  className="task-nav-arrow shrink-0 rounded-md p-1 text-[#46464d] hover:bg-[#f2f4f6]"
-                >
-                  <ChevronLeft className="h-4 w-4" />
-                </button>
-                <div
-                  ref={filterScrollRef}
-                  className="filter-scroll flex min-w-0 flex-1 gap-2 overflow-x-auto pb-1"
-                >
-                  {filters.map((filter) => (
-                    <button
-                      key={filter}
-                      type="button"
-                      onClick={() => setActiveFilter(filter)}
-                      className={[
-                        "shrink-0 rounded-full px-3 py-1.5 text-[11px] font-medium transition-all",
-                        activeFilter === filter
-                          ? "bg-[#2d3135] text-white shadow-sm"
-                          : "bg-[#f2f4f6] text-[#46464d] hover:bg-[#eceef0]",
-                      ].join(" ")}
-                    >
-                      {filter}
-                    </button>
-                  ))}
-                </div>
-                <button
-                  type="button"
-                  aria-label="Scroll task types right"
-                  onClick={() => moveFilters("right")}
-                  className="task-nav-arrow shrink-0 rounded-md p-1 text-[#46464d] hover:bg-[#f2f4f6]"
-                >
-                  <ChevronRight className="h-4 w-4" />
-                </button>
-              </div>
             </div>
 
             {filteredTasks.length === 0 && activeTab === "new-task" ? (
