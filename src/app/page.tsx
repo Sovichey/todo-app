@@ -308,6 +308,8 @@ export default function Page() {
   const [isPasswordRecovery, setIsPasswordRecovery] = useState(false);
   const [newPassword, setNewPassword] = useState("");
   const [confirmNewPassword, setConfirmNewPassword] = useState("");
+  const [showNewPassword, setShowNewPassword] = useState(false);
+  const [showConfirmNewPassword, setShowConfirmNewPassword] = useState(false);
   const [activeTab, setActiveTab] = useState<"new-task" | "done" | "analytics">(
     "new-task",
   );
@@ -1388,32 +1390,64 @@ export default function Page() {
           >
             New password
           </label>
-          <input
-            id="new-password"
-            required
-            minLength={6}
-            type="password"
-            value={newPassword}
-            onChange={(event) => setNewPassword(event.target.value)}
-            className="mt-1.5 w-full rounded-lg border border-[#d8dce0] px-3 py-2.5 text-sm outline-none focus:border-[#006c49]"
-            autoComplete="new-password"
-          />
+          <div className="relative mt-1.5">
+            <input
+              id="new-password"
+              required
+              minLength={6}
+              type={showNewPassword ? "text" : "password"}
+              value={newPassword}
+              onChange={(event) => setNewPassword(event.target.value)}
+              className="w-full rounded-lg border border-[#d8dce0] py-2.5 pl-3 pr-10 text-sm outline-none focus:border-[#006c49]"
+              autoComplete="new-password"
+            />
+            <button
+              type="button"
+              onClick={() => setShowNewPassword((prev) => !prev)}
+              className="absolute inset-y-0 right-0 flex items-center px-3 text-[#77767e] hover:text-[#2d3135]"
+              aria-label={showNewPassword ? "Hide new password" : "Show new password"}
+            >
+              {showNewPassword ? (
+                <Eye className="h-4 w-4" />
+              ) : (
+                <EyeOff className="h-4 w-4" />
+              )}
+            </button>
+          </div>
           <label
             className="mt-4 block text-sm font-semibold text-[#46464d]"
             htmlFor="confirm-new-password"
           >
             Confirm new password
           </label>
-          <input
-            id="confirm-new-password"
-            required
-            minLength={6}
-            type="password"
-            value={confirmNewPassword}
-            onChange={(event) => setConfirmNewPassword(event.target.value)}
-            className="mt-1.5 w-full rounded-lg border border-[#d8dce0] px-3 py-2.5 text-sm outline-none focus:border-[#006c49]"
-            autoComplete="new-password"
-          />
+          <div className="relative mt-1.5">
+            <input
+              id="confirm-new-password"
+              required
+              minLength={6}
+              type={showConfirmNewPassword ? "text" : "password"}
+              value={confirmNewPassword}
+              onChange={(event) => setConfirmNewPassword(event.target.value)}
+              className="w-full rounded-lg border border-[#d8dce0] py-2.5 pl-3 pr-10 text-sm outline-none focus:border-[#006c49]"
+              autoComplete="new-password"
+            />
+            <button
+              type="button"
+              onClick={() => setShowConfirmNewPassword((prev) => !prev)}
+              className="absolute inset-y-0 right-0 flex items-center px-3 text-[#77767e] hover:text-[#2d3135]"
+              aria-label={
+                showConfirmNewPassword
+                  ? "Hide confirmed password"
+                  : "Show confirmed password"
+              }
+            >
+              {showConfirmNewPassword ? (
+                <Eye className="h-4 w-4" />
+              ) : (
+                <EyeOff className="h-4 w-4" />
+              )}
+            </button>
+          </div>
           {authError && (
             <p className="mt-3 text-sm text-[#ba1a1a]">{authError}</p>
           )}
