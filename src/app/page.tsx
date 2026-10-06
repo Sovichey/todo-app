@@ -305,6 +305,9 @@ export default function Page() {
   const [authMessage, setAuthMessage] = useState("");
   const [isAuthSubmitting, setIsAuthSubmitting] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
+  const [isPasswordRecovery, setIsPasswordRecovery] = useState(false);
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmNewPassword, setConfirmNewPassword] = useState("");
   const [activeTab, setActiveTab] = useState<"new-task" | "done" | "analytics">(
     "new-task",
   );
@@ -378,7 +381,12 @@ export default function Page() {
     };
 
     void loadSession();
-    const { data } = supabase.auth.onAuthStateChange((_event, session) => {
+    const { data } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === "PASSWORD_RECOVERY") {
+        setIsPasswordRecovery(true);
+        setAuthError("");
+        setAuthMessage("");
+      }
       setUser(session?.user ?? null);
       setAuthReady(true);
     });
@@ -414,6 +422,58 @@ export default function Page() {
       setAuthMessage(
         "Account created. Check your email to confirm your account, then sign in.",
       );
+    }
+    setIsAuthSubmitting(false);
+  };
+
+  const requestPasswordReset = async () => {
+    if (!supabase) return;
+
+    setIsAuthSubmitting(true);
+    setAuthError("");
+    setAuthMessage("");
+
+    const { error } = await supabase.auth.resetPasswordForEmail(
+      authEmail.trim(),
+      {
+        redirectTo: window.location.origin,
+      },
+    );
+
+    if (error) {
+      setAuthError(error.message);
+    } else {
+      setAuthMessage(
+        "If an account exists for this email, we sent a password reset link.",
+      );
+    }
+    setIsAuthSubmitting(false);
+  };
+
+  const updatePassword = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!supabase) return;
+
+    if (newPassword !== confirmNewPassword) {
+      setAuthError("Passwords do not match.");
+      return;
+    }
+
+    setIsAuthSubmitting(true);
+    setAuthError("");
+    setAuthMessage("");
+
+    const { error } = await supabase.auth.updateUser({
+      password: newPassword,
+    });
+
+    if (error) {
+      setAuthError(error.message);
+    } else {
+      setIsPasswordRecovery(false);
+      setNewPassword("");
+      setConfirmNewPassword("");
+      setAuthMessage("Your password has been updated. You are now signed in.");
     }
     setIsAuthSubmitting(false);
   };
@@ -1300,6 +1360,78 @@ export default function Page() {
     );
   }
 
+  if (isPasswordRecovery && user) {
+    return (
+      <main className="flex min-h-screen items-center justify-center bg-[#eff2f5] px-5">
+        <form
+          onSubmit={updatePassword}
+          className="w-full max-w-sm rounded-2xl bg-[#fafafc] p-6 shadow-sm"
+        >
+          <div className="text-center">
+            <Image
+              alt="TverTask App Logo"
+              className="mx-auto h-12 w-12 rounded-full object-cover"
+              src="/LogoTverTask.png"
+              width={48}
+              height={48}
+            />
+            <h1 className="mt-3 text-2xl font-semibold text-[#2d3135]">
+              Reset your password
+            </h1>
+            <p className="mt-1 text-sm text-[#77767e]">
+              Choose a new password for your account.
+            </p>
+          </div>
+          <label
+            className="mt-6 block text-sm font-semibold text-[#46464d]"
+            htmlFor="new-password"
+          >
+            New password
+          </label>
+          <input
+            id="new-password"
+            required
+            minLength={6}
+            type="password"
+            value={newPassword}
+            onChange={(event) => setNewPassword(event.target.value)}
+            className="mt-1.5 w-full rounded-lg border border-[#d8dce0] px-3 py-2.5 text-sm outline-none focus:border-[#006c49]"
+            autoComplete="new-password"
+          />
+          <label
+            className="mt-4 block text-sm font-semibold text-[#46464d]"
+            htmlFor="confirm-new-password"
+          >
+            Confirm new password
+          </label>
+          <input
+            id="confirm-new-password"
+            required
+            minLength={6}
+            type="password"
+            value={confirmNewPassword}
+            onChange={(event) => setConfirmNewPassword(event.target.value)}
+            className="mt-1.5 w-full rounded-lg border border-[#d8dce0] px-3 py-2.5 text-sm outline-none focus:border-[#006c49]"
+            autoComplete="new-password"
+          />
+          {authError && (
+            <p className="mt-3 text-sm text-[#ba1a1a]">{authError}</p>
+          )}
+          {authMessage && (
+            <p className="mt-3 text-sm text-[#006c49]">{authMessage}</p>
+          )}
+          <button
+            type="submit"
+            disabled={isAuthSubmitting}
+            className="mt-5 w-full rounded-lg bg-[#006c49] px-4 py-2.5 text-sm font-semibold text-white transition-opacity disabled:cursor-wait disabled:opacity-60"
+          >
+            {isAuthSubmitting ? "Updating..." : "Update password"}
+          </button>
+        </form>
+      </main>
+    );
+  }
+
   if (!user) {
     return (
       <main className="flex min-h-screen items-center justify-center bg-[#eff2f5] px-5">
@@ -1325,7 +1457,7 @@ export default function Page() {
             </p>
           </div>
           <label
-            className="mt-6 block text-xs font-semibold text-[#46464d]"
+            className="mt-6 block text-sm font-semibold text-[#46464d]"
             htmlFor="auth-email"
           >
             Email
@@ -1339,12 +1471,25 @@ export default function Page() {
             className="mt-1.5 w-full rounded-lg border border-[#d8dce0] px-3 py-2.5 text-sm outline-none focus:border-[#006c49]"
             autoComplete="email"
           />
-          <label
-            className="mt-4 block text-xs font-semibold text-[#46464d]"
-            htmlFor="auth-password"
-          >
-            Password
-          </label>
+          <div className="mt-4 flex items-center justify-between">
+            <label
+              className="block text-sm font-semibold text-[#46464d]"
+              htmlFor="auth-password"
+            >
+              Password
+            </label>
+            {authMode === "sign-in" && (
+              <button
+                type="button"
+                disabled={isAuthSubmitting}
+                onClick={() => void requestPasswordReset()}
+                className="text-[14px] font-medium text-[#006c49] hover:underline disabled:opacity-60"
+                style={{ fontSize: "14px" }}
+              >
+                Forgot your password?
+              </button>
+            )}
+          </div>
           <div className="relative mt-1.5">
             <input
               id="auth-password"
@@ -1372,10 +1517,10 @@ export default function Page() {
             </button>
           </div>
           {authError && (
-            <p className="mt-3 text-xs text-[#ba1a1a]">{authError}</p>
+            <p className="mt-3 text-sm text-[#ba1a1a]">{authError}</p>
           )}
           {authMessage && (
-            <p className="mt-3 text-xs text-[#006c49]">{authMessage}</p>
+            <p className="mt-3 text-sm text-[#006c49]">{authMessage}</p>
           )}
           <button
             type="submit"
@@ -1397,7 +1542,8 @@ export default function Page() {
               setAuthError("");
               setAuthMessage("");
             }}
-            className="mt-4 w-full text-center text-xs font-semibold text-[#006c49]"
+            className="mt-4 w-full text-center text-[14px] font-semibold text-[#006c49]"
+            style={{ fontSize: "14px" }}
           >
             {authMode === "sign-in"
               ? "Create a new account"
