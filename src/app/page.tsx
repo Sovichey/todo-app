@@ -12,6 +12,7 @@ import {
   Clock3,
   CirclePlus,
   ChevronLeft,
+  ChevronDown,
   ChevronRight,
   Download,
   Eye,
@@ -200,6 +201,17 @@ function normalizeCompletedMonth(value: unknown) {
     : value;
 }
 
+function getCompletedMonthKey(task: CompletedTask) {
+  if (task.completedAtExact) {
+    const completedAt = new Date(task.completedAtExact);
+    if (!Number.isNaN(completedAt.getTime())) {
+      return `${completedAt.getFullYear()}-${String(completedAt.getMonth() + 1).padStart(2, "0")}`;
+    }
+  }
+
+  return normalizeCompletedMonth(task.completedMonth);
+}
+
 function normalizeCreatedMonth(value: unknown) {
   return typeof value === "string" && /^\d{4}-\d{2}$/.test(value)
     ? value
@@ -281,6 +293,12 @@ function getLocalDateKey(value: Date) {
   return `${value.getFullYear()}-${String(value.getMonth() + 1).padStart(2, "0")}-${String(value.getDate()).padStart(2, "0")}`;
 }
 
+function getTomorrowDateKey() {
+  const tomorrow = new Date();
+  tomorrow.setDate(tomorrow.getDate() + 1);
+  return getLocalDateKey(tomorrow);
+}
+
 type PersistedActivity = {
   activeTab?: "new-task" | "done" | "analytics";
   showDeletedTasks?: boolean;
@@ -325,6 +343,9 @@ export default function Page() {
     useState<(typeof filters)[number]>("All");
   const [doneFilter, setDoneFilter] =
     useState<(typeof doneFilters)[number]>("All");
+  const [doneMonthExpansion, setDoneMonthExpansion] = useState<
+    Record<string, boolean>
+  >({});
   const [newTaskSearch, setNewTaskSearch] = useState("");
   const [doneSearch, setDoneSearch] = useState("");
   const [taskList, setTaskList] = useState<Task[]>([]);
@@ -787,11 +808,7 @@ export default function Page() {
   }, [activeFilter, newTaskSearch, taskList]);
 
   const groupedCompleted = useMemo(() => {
-    const groups: Array<{ label: string; items: CompletedTask[] }> = [
-      { label: "Today", items: [] },
-      { label: "Yesterday", items: [] },
-      { label: "Earlier this week", items: [] },
-    ];
+    const groups = new Map<string, CompletedTask[]>();
 
     const lowerQuery = doneSearch.trim().toLowerCase();
 
@@ -811,14 +828,26 @@ export default function Page() {
       const matchesSearch = !lowerQuery || searchableTask.includes(lowerQuery);
 
       if (matchesFilter && matchesSearch) {
-        const group = groups.find((entry) => entry.label === item.group);
-        if (group) {
-          group.items.push(item);
-        }
+        const monthKey = getCompletedMonthKey(item);
+        groups.set(monthKey, [...(groups.get(monthKey) ?? []), item]);
       }
     });
 
-    return groups.filter((group) => group.items.length > 0);
+    return [...groups.entries()]
+      .sort(([firstMonth], [secondMonth]) =>
+        secondMonth.localeCompare(firstMonth),
+      )
+      .map(([monthKey, items]) => {
+        const [year, month] = monthKey.split("-").map(Number);
+        return {
+          monthKey,
+          label: new Date(year, month - 1, 1).toLocaleDateString("en-US", {
+            month: "long",
+            year: "numeric",
+          }),
+          items,
+        };
+      });
   }, [completedList, doneFilter, doneSearch]);
 
   const handleComplete = (id: number) => {
@@ -992,12 +1021,15 @@ export default function Page() {
   const handleAddTask = () => {
     if (!quickInput.trim()) return;
 
+    const deadline =
+      newTaskDeadline ||
+      (editingTaskId === null ? getTomorrowDateKey() : "");
     const newTask: Task = {
       id: editingTaskId ?? Date.now(),
       title: quickInput.trim(),
       category: newTaskType || undefined,
       priority: newTaskPriority || undefined,
-      date: newTaskDeadline || "",
+      date: deadline,
       createdMonth:
         editingTaskId === null
           ? currentMonthKey()
@@ -1077,15 +1109,33 @@ export default function Page() {
   const analytics = useMemo(() => {
     const selectedMonthKey = `${analyticsMonth.getFullYear()}-${String(analyticsMonth.getMonth() + 1).padStart(2, "0")}`;
     const completedInMonth = completedList.filter(
-      (task) => task.completedMonth === selectedMonthKey,
+      (task) => getCompletedMonthKey(task) === selectedMonthKey,
     );
-    const activeInMonth = taskList.filter(
-      (task) => task.createdMonth === selectedMonthKey,
-    );
-    const totalTrackedTasks =
-      activeInMonth.length +
-      completedList.filter((task) => task.createdMonth === selectedMonthKey)
-        .length;
+    const getMonthCounts = (monthKey: string) => {
+      const completed = completedList.filter(
+        (task) => getCompletedMonthKey(task) === monthKey,
+      ).length;
+      const active = taskList.filter(
+        (task) => normalizeCreatedMonth(task.createdMonth) <= monthKey,
+      ).length;
+      const completedAfterMonth = completedList.filter(
+        (task) =>
+          normalizeCreatedMonth(task.createdMonth) <= monthKey &&
+          getCompletedMonthKey(task) > monthKey,
+      ).length;
+      const tracked = Math.max(
+        completed,
+        completed + active + completedAfterMonth,
+      );
+
+      return {
+        completed,
+        active: tracked - completed,
+        tracked,
+        rate: tracked === 0 ? 0 : Math.round((completed / tracked) * 100),
+      };
+    };
+    const selectedMonthCounts = getMonthCounts(selectedMonthKey);
     const categoryCounts = completedInMonth.reduce<Record<string, number>>(
       (counts, task) => {
         counts[task.category] = (counts[task.category] ?? 0) + 1;
@@ -1097,29 +1147,14 @@ export default function Page() {
       analyticsYear,
       analyticsHalf,
     ).map((month) => {
-      const completed = completedList.filter(
-        (task) => task.completedMonth === month.key,
-      ).length;
-      const total =
-        taskList.filter((task) => task.createdMonth === month.key).length +
-        completedList.filter((task) => task.createdMonth === month.key).length;
-
-      return {
-        ...month,
-        completed,
-        total,
-        rate: total === 0 ? 0 : Math.round((completed / total) * 100),
-      };
+      return { ...month, ...getMonthCounts(month.key) };
     });
 
     return {
-      totalTrackedTasks,
-      completionRate:
-        totalTrackedTasks === 0
-          ? 0
-          : Math.round((completedInMonth.length / totalTrackedTasks) * 100),
+      totalTrackedTasks: selectedMonthCounts.tracked,
+      completionRate: selectedMonthCounts.rate,
       completedThisMonth: completedInMonth.length,
-      activeThisMonth: activeInMonth.length,
+      activeThisMonth: selectedMonthCounts.active,
       completedToday: completedList.filter((task) => task.group === "Today")
         .length,
       categoryCounts,
@@ -1135,7 +1170,7 @@ export default function Page() {
     });
     const monthKey = `${analyticsMonth.getFullYear()}-${String(analyticsMonth.getMonth() + 1).padStart(2, "0")}`;
     const completedTasks = completedList.filter(
-      (task) => task.completedMonth === monthKey,
+      (task) => getCompletedMonthKey(task) === monthKey,
     );
     const document = new jsPDF();
     const pageWidth = document.internal.pageSize.getWidth();
@@ -1225,14 +1260,9 @@ export default function Page() {
     const month = analyticsMonth.getMonth();
     const daysInMonth = new Date(year, month + 1, 0).getDate();
     const firstDayOffset = (new Date(year, month, 1).getDay() + 6) % 7;
+    const monthKey = `${year}-${String(month + 1).padStart(2, "0")}`;
     const completedTasksThisMonth = completedList.filter((task) => {
-      if (!task.completedAtExact) return false;
-      const completedAt = new Date(task.completedAtExact);
-      return (
-        !Number.isNaN(completedAt.getTime()) &&
-        completedAt.getFullYear() === year &&
-        completedAt.getMonth() === month
-      );
+      return getCompletedMonthKey(task) === monthKey;
     });
     const completedTasksByDate = completedTasksThisMonth.reduce<
       Record<string, string[]>
@@ -1243,15 +1273,7 @@ export default function Page() {
       tasksByDate[dateKey] = [...(tasksByDate[dateKey] ?? []), task.title];
       return tasksByDate;
     }, {});
-    const totalTasksThisMonth =
-      taskList.filter(
-        (task) =>
-          task.createdMonth === `${year}-${String(month + 1).padStart(2, "0")}`,
-      ).length +
-      completedList.filter(
-        (task) =>
-          task.createdMonth === `${year}-${String(month + 1).padStart(2, "0")}`,
-      ).length;
+    const totalTasksThisMonth = analytics.totalTrackedTasks;
 
     return {
       label: analyticsMonth.toLocaleDateString("en-US", {
@@ -1276,7 +1298,7 @@ export default function Page() {
         }),
       ],
     };
-  }, [analyticsMonth, completedList, taskList]);
+  }, [analytics.totalTrackedTasks, analyticsMonth, completedList]);
   const selectedCalendarTasks = selectedCalendarDay
     ? (currentMonthCalendar.days.find((day) => day?.key === selectedCalendarDay)
         ?.taskTitles ?? [])
@@ -1695,10 +1717,10 @@ export default function Page() {
               }
               onClick={() => setIsDarkMode((darkMode) => !darkMode)}
               className={[
-                "theme-mode-button rounded-full border p-2 transition-colors",
+                "theme-mode-button rounded-full border p-2",
                 isDarkMode
-                  ? "border-[#39415e] bg-[#1e2238] text-[#6cf8bb] hover:bg-[#282e47]"
-                  : "border-[#c7cbd0] bg-[#fafafc] text-[#2d3135] hover:bg-[#f2f4f6]",
+                  ? "border-[#39415e] bg-[#1e2238] text-[#6cf8bb]"
+                  : "border-[#c7cbd0] bg-[#fafafc] text-[#2d3135]",
               ].join(" ")}
             >
               {isDarkMode ? (
@@ -2087,7 +2109,7 @@ export default function Page() {
                           >
                             Deadline{" "}
                             <span className="font-normal text-[#77767e]">
-                              (optional)
+                              (defaults to tomorrow)
                             </span>
                           </label>
                           <input
@@ -2613,8 +2635,17 @@ export default function Page() {
                                     start +
                                     (count / analytics.completedThisMonth) *
                                       100;
+                                  const gap =
+                                    Object.keys(analytics.categoryCounts)
+                                      .length > 1
+                                      ? Math.min(0.8, (end - start) / 4)
+                                      : 0;
+                                  const color =
+                                    categoryChartColors[category as Category];
                                   result.stops.push(
-                                    `${categoryChartColors[category as Category]} ${start}% ${end}%`,
+                                    `var(--category-chart-gap) ${start}% ${start + gap / 2}%`,
+                                    `${color} ${start + gap / 2}% ${end - gap / 2}%`,
+                                    `var(--category-chart-gap) ${end - gap / 2}% ${end}%`,
                                   );
                                   result.offset = end;
                                   return result;
@@ -2839,7 +2870,7 @@ export default function Page() {
                           {month.label}
                         </span>
                         <span className="text-[9px] text-[#77767e]">
-                          {month.completed}/{month.total}
+                          {month.completed}/{month.tracked}
                         </span>
                       </div>
                     ))}
@@ -3026,18 +3057,42 @@ export default function Page() {
               </div>
             ) : (
               <div className="flex flex-col gap-5">
-                {groupedCompleted.map((group) => (
-                  <section key={group.label} className="flex flex-col gap-3">
-                    <div className="flex items-center justify-between px-1">
-                      <h3 className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#46464d]">
-                        {group.label}
-                      </h3>
-                      <span className="text-[10px] font-medium text-[#006c49]">
-                        {group.items.length} task
-                        {group.items.length > 1 ? "s" : ""}
-                      </span>
-                    </div>
-                    <div className="flex flex-col gap-3">
+                {groupedCompleted.map((group) => {
+                  const isExpanded =
+                    doneMonthExpansion[group.monthKey] ??
+                    group.monthKey === currentMonthKey();
+
+                  return (
+                    <section key={group.monthKey} className="flex flex-col gap-3">
+                      <button
+                        type="button"
+                        aria-expanded={isExpanded}
+                        onClick={() =>
+                          setDoneMonthExpansion((previous) => ({
+                            ...previous,
+                            [group.monthKey]: !isExpanded,
+                          }))
+                        }
+                        className="flex w-full items-center justify-between rounded-lg px-1 py-1 text-left"
+                      >
+                        <span className="flex items-center gap-2">
+                          <span className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#46464d]">
+                            {group.label}
+                          </span>
+                          <span className="done-month-task-count rounded-full bg-[#d8fbe9] px-2 py-0.5 text-[10px] font-medium text-[#006c49]">
+                            {group.items.length} task
+                            {group.items.length > 1 ? "s" : ""}
+                          </span>
+                        </span>
+                        <ChevronDown
+                          className={[
+                            "h-4 w-4 text-[#46464d] transition-transform duration-200",
+                            isExpanded ? "" : "-rotate-90",
+                          ].join(" ")}
+                        />
+                      </button>
+                      {isExpanded && (
+                        <div className="flex flex-col gap-3">
                       {group.items.map((item) => (
                         <article
                           key={item.id}
@@ -3117,30 +3172,14 @@ export default function Page() {
                           </div>
                         </article>
                       ))}
-                    </div>
-                  </section>
-                ))}
+                        </div>
+                      )}
+                    </section>
+                  );
+                })}
               </div>
             )}
 
-            <div className="efficiency-insight-card rounded-xl bg-gradient-to-r from-[#6cf8bb]/20 via-[#f3f5f1] to-[#f3f5f1] p-4 shadow-sm">
-              <div className="flex items-center gap-3">
-                <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[#6ffbbe] text-[#002113] shadow-sm">
-                  <TrendingUp className="h-[24px] w-[24px]" />
-                </div>
-                <div className="min-w-0 flex-1">
-                  <div className="text-[10px] font-bold uppercase tracking-[0.08em] text-[#006c49]">
-                    Efficiency Surge
-                  </div>
-                  <p className="mt-1 text-[14px] font-semibold leading-tight text-[#2d3135]">
-                    You&apos;re 23% more productive than last month!
-                  </p>
-                  <p className="mt-1 text-[12px] text-[#77767e]">
-                    Average turnaround time improved by 14 hours.
-                  </p>
-                </div>
-              </div>
-            </div>
           </div>
         )}
       </main>

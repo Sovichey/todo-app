@@ -64,6 +64,11 @@ input {
 
 .app-dark {
   color-scheme: dark;
+  --category-chart-gap: #1e2238;
+}
+
+.app-light {
+  --category-chart-gap: #f3f5f1;
 }
 
 .app-light [class~="bg-[#eff2f5]"] {
@@ -242,12 +247,16 @@ input {
   background-color: #6cf8bb;
 }
 
-.app-dark .flow-insight-card,
-.app-dark .efficiency-insight-card {
+.app-dark .flow-insight-card {
   background: linear-gradient(110deg, #26304a 0%, #1e2238 52%, #182039 100%);
 }
 
 .app-dark .analytics-task-count {
+  background-color: #26304a;
+  color: #cbd3ed;
+}
+
+.app-dark .done-month-task-count {
   background-color: #26304a;
   color: #cbd3ed;
 }
@@ -375,18 +384,34 @@ input {
   color: rgb(30, 34, 56);
 }
 
-.app-dark .theme-mode-button:hover,
-.app-dark .theme-mode-button:hover svg {
+.app-light .theme-mode-button:hover {
+  border-color: #c7cbd0;
+  background-color: #e6ebe6;
+  color: #2d3135;
+}
+
+.app-dark .theme-mode-button:hover {
   border-color: #6cf8bb;
   background-color: #6cf8bb;
   color: #1e2238;
 }
 
+.theme-mode-button {
+  transition:
+    background-color 200ms ease-in-out,
+    border-color 200ms ease-in-out,
+    color 200ms ease-in-out;
+}
+
 .notification-trigger,
 .notification-trigger svg,
+.theme-mode-button svg,
 .task-calendar-nav,
 .task-calendar-nav svg {
-  transition: background-color 160ms ease, color 160ms ease;
+  transition:
+    background-color 160ms ease,
+    border-color 160ms ease,
+    color 160ms ease;
 }
 
 .app-dark .task-calendar-nav:hover {
