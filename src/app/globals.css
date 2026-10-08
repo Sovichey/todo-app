@@ -413,7 +413,7 @@ input {
 }
 
 .app-dark .monthly-export-card {
-  background: linear-gradient(110deg, #26304a 0%, #1e2238 52%, #182039 100%);
+  background-color: #1e2238;
 }
 
 .app-dark .monthly-export-card h2 {

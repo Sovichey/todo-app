@@ -107,20 +107,20 @@ const doneFilters = [
   "Maintenance",
 ] as const;
 const lightCategoryChartColors: Record<Category, string> = {
-  Work: "#747b76",
-  Personal: "#54816b",
-  People: "#777fae",
-  Strategy: "#75a994",
-  Audit: "#b58b5e",
-  Maintenance: "#987ba8",
+  Work: "#005a9c",
+  Personal: "#6f2da8",
+  People: "#b4235a",
+  Strategy: "#b64d00",
+  Audit: "#007f73",
+  Maintenance: "#587f00",
 };
 const darkCategoryChartColors: Record<Category, string> = {
-  Work: "#a5ada7",
-  Personal: "#79c49a",
-  People: "#a5a9ff",
-  Strategy: "#85c8aa",
-  Audit: "#e0b17b",
-  Maintenance: "#c4a1d8",
+  Work: "#62b6ff",
+  Personal: "#c084fc",
+  People: "#ff6b9d",
+  Strategy: "#ff9b54",
+  Audit: "#2dd4bf",
+  Maintenance: "#c1f266",
 };
 const STORAGE_KEY = "focuspulse-activity";
 const supabase = getSupabaseBrowserClient();
@@ -2080,7 +2080,7 @@ export default function Page() {
                         />
                       </div>
                       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                        <div>
+                        <div className="min-w-0">
                           <label
                             htmlFor="new-task-deadline"
                             className="mb-1 block text-[11px] font-semibold text-[#46464d]"
@@ -2092,7 +2092,7 @@ export default function Page() {
                           </label>
                           <input
                             id="new-task-deadline"
-                            className="w-full rounded-lg bg-[#f2f4f6] px-3 py-2.5 text-[12px] text-[#2d3135] focus:outline-none focus:ring-2 focus:ring-[#6cf8bb]"
+                            className="block w-full min-w-0 max-w-full rounded-lg bg-[#f2f4f6] px-3 py-2.5 text-[12px] text-[#2d3135] focus:outline-none focus:ring-2 focus:ring-[#6cf8bb]"
                             type="date"
                             value={newTaskDeadline}
                             onChange={(event) =>
@@ -2100,7 +2100,7 @@ export default function Page() {
                             }
                           />
                         </div>
-                        <div>
+                        <div className="min-w-0">
                           <label
                             htmlFor="new-task-deadline-time"
                             className="mb-1 block text-[11px] font-semibold text-[#46464d]"
@@ -2112,7 +2112,7 @@ export default function Page() {
                           </label>
                           <input
                             id="new-task-deadline-time"
-                            className="w-full rounded-lg bg-[#f2f4f6] px-3 py-2.5 text-[12px] text-[#2d3135] focus:outline-none focus:ring-2 focus:ring-[#6cf8bb]"
+                            className="block w-full min-w-0 max-w-full rounded-lg bg-[#f2f4f6] px-3 py-2.5 text-[12px] text-[#2d3135] focus:outline-none focus:ring-2 focus:ring-[#6cf8bb]"
                             type="time"
                             value={newTaskDeadlineTime}
                             onChange={(event) =>
@@ -2646,9 +2646,12 @@ export default function Page() {
                               return (
                                 <div key={category} className="mb-2 last:mb-0">
                                   <div className="flex items-center justify-between gap-2 text-[11px]">
-                                    <span className="flex min-w-0 items-center gap-1.5 font-medium text-[#46464d]">
+                                    <span
+                                      className="flex min-w-0 items-center gap-2 font-semibold"
+                                      style={{ color }}
+                                    >
                                       <span
-                                        className="h-2 w-2 shrink-0 rounded-full"
+                                        className="h-3 w-3 shrink-0 rounded-full ring-2 ring-[#fafafc]"
                                         style={{ backgroundColor: color }}
                                         aria-hidden="true"
                                       />
@@ -2656,11 +2659,14 @@ export default function Page() {
                                         {category}
                                       </span>
                                     </span>
-                                    <span className="shrink-0 text-[#46464d]">
+                                    <span
+                                      className="shrink-0 font-semibold"
+                                      style={{ color }}
+                                    >
                                       {percentage}%
                                     </span>
                                   </div>
-                                  <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-[#f2f4f6]">
+                                  <div className="mt-1 h-2 overflow-hidden rounded-full bg-[#f2f4f6]">
                                     <div
                                       className="h-full rounded-full transition-all"
                                       style={{
@@ -2858,7 +2864,7 @@ export default function Page() {
                   <ChevronRight className="h-5 w-5 text-[#46464d]" />
                 </button>
 
-                <section className="monthly-export-card rounded-xl bg-gradient-to-r from-[#6cf8bb]/20 via-[#f3f5f1] to-[#f3f5f1] p-4 shadow-sm">
+                <section className="monthly-export-card rounded-xl bg-[#f3f5f1] p-4 shadow-sm">
                   <div className="flex items-center gap-3">
                     <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#e8f2f0] text-[#006c49]">
                       <TrendingUp className="h-5 w-5" />
