@@ -23,6 +23,183 @@ body {
   box-sizing: border-box;
 }
 
+.task-confetti-burst {
+  position: fixed;
+  inset: 0;
+  overflow: visible;
+}
+
+.task-confetti-particle {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 10px;
+  height: 16px;
+  border-radius: 2px;
+  background: var(--confetti-color, #006c49);
+  opacity: 0;
+  animation: task-confetti-pop 1400ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.task-confetti-particle:nth-child(1) {
+  --confetti-x: -170px;
+  --confetti-y: -130px;
+  --confetti-color: #006c49;
+}
+
+.task-confetti-particle:nth-child(2) {
+  --confetti-x: -110px;
+  --confetti-y: -185px;
+  --confetti-color: #00a36c;
+  animation-delay: 20ms;
+}
+
+.task-confetti-particle:nth-child(3) {
+  --confetti-x: -20px;
+  --confetti-y: -165px;
+  --confetti-color: #6cf8bb;
+  animation-delay: 35ms;
+}
+
+.task-confetti-particle:nth-child(4) {
+  --confetti-x: 100px;
+  --confetti-y: -180px;
+  --confetti-color: #00895c;
+  animation-delay: 10ms;
+}
+
+.task-confetti-particle:nth-child(5) {
+  --confetti-x: 180px;
+  --confetti-y: -110px;
+  --confetti-color: #6cf8bb;
+  animation-delay: 45ms;
+}
+
+.task-confetti-particle:nth-child(6) {
+  --confetti-x: 170px;
+  --confetti-y: 15px;
+  --confetti-color: #00a36c;
+  animation-delay: 15ms;
+}
+
+.task-confetti-particle:nth-child(7) {
+  --confetti-x: 140px;
+  --confetti-y: 125px;
+  --confetti-color: #006c49;
+  animation-delay: 30ms;
+}
+
+.task-confetti-particle:nth-child(8) {
+  --confetti-x: 40px;
+  --confetti-y: 180px;
+  --confetti-color: #6cf8bb;
+  animation-delay: 5ms;
+}
+
+.task-confetti-particle:nth-child(9) {
+  --confetti-x: -80px;
+  --confetti-y: 170px;
+  --confetti-color: #00895c;
+  animation-delay: 40ms;
+}
+
+.task-confetti-particle:nth-child(10) {
+  --confetti-x: -180px;
+  --confetti-y: 100px;
+  --confetti-color: #6cf8bb;
+  animation-delay: 25ms;
+}
+
+.task-confetti-particle:nth-child(11) {
+  --confetti-x: -195px;
+  --confetti-y: -20px;
+  --confetti-color: #00a36c;
+  animation-delay: 50ms;
+}
+
+.task-confetti-particle:nth-child(12) {
+  --confetti-x: -60px;
+  --confetti-y: 20px;
+  --confetti-color: #006c49;
+  animation-delay: 60ms;
+}
+
+.task-confetti-particle:nth-child(13) {
+  --confetti-x: 90px;
+  --confetti-y: 75px;
+  --confetti-color: #00a36c;
+  animation-delay: 15ms;
+}
+
+.task-confetti-particle:nth-child(14) {
+  --confetti-x: -120px;
+  --confetti-y: -65px;
+  --confetti-color: #6cf8bb;
+  animation-delay: 55ms;
+}
+
+.task-confetti-particle:nth-child(15) {
+  --confetti-x: 55px;
+  --confetti-y: -95px;
+  --confetti-color: #006c49;
+  animation-delay: 30ms;
+}
+
+.task-confetti-particle:nth-child(16) {
+  --confetti-x: -35px;
+  --confetti-y: 105px;
+  --confetti-color: #00895c;
+  animation-delay: 45ms;
+}
+
+.task-confetti-particle:nth-child(17) {
+  --confetti-x: 215px;
+  --confetti-y: -65px;
+  --confetti-color: #6cf8bb;
+  animation-delay: 90ms;
+}
+
+.task-confetti-particle:nth-child(18) {
+  --confetti-x: -215px;
+  --confetti-y: 65px;
+  --confetti-color: #00a36c;
+  animation-delay: 120ms;
+}
+
+.task-confetti-particle:nth-child(19) {
+  --confetti-x: 115px;
+  --confetti-y: 205px;
+  --confetti-color: #006c49;
+  animation-delay: 150ms;
+}
+
+.task-confetti-particle:nth-child(20) {
+  --confetti-x: -135px;
+  --confetti-y: -210px;
+  --confetti-color: #6cf8bb;
+  animation-delay: 180ms;
+}
+
+@keyframes task-confetti-pop {
+  0% {
+    transform: translate(-50%, -50%) scale(0.2) rotate(0deg);
+    opacity: 1;
+  }
+
+  100% {
+    transform: translate(var(--confetti-x), var(--confetti-y)) scale(1.2)
+      rotate(540deg);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .task-confetti-particle {
+    animation-duration: 1ms;
+    animation-delay: 0ms;
+  }
+}
+
 .task-date-time-input {
   width: 100%;
   min-width: 0;

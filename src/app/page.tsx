@@ -333,6 +333,13 @@ export default function Page() {
   );
   const [isAddFormOpen, setIsAddFormOpen] = useState(false);
   const [openTaskMenuId, setOpenTaskMenuId] = useState<number | null>(null);
+  const [swipingTask, setSwipingTask] = useState<{
+    taskId: number;
+    offset: number;
+    width: number;
+    isReady: boolean;
+  } | null>(null);
+  const [celebrationIds, setCelebrationIds] = useState<number[]>([]);
   const [editingTaskId, setEditingTaskId] = useState<number | null>(null);
   const [quickInput, setQuickInput] = useState("");
   const [newTaskDeadline, setNewTaskDeadline] = useState("");
@@ -376,6 +383,17 @@ export default function Page() {
     ? darkCategoryChartColors
     : lightCategoryChartColors;
   const taskMenuRef = useRef<HTMLDivElement | null>(null);
+  const taskSwipeRef = useRef<{
+    taskId: number;
+    pointerId: number;
+    startX: number;
+    startY: number;
+    width: number;
+    offset: number;
+    isDragging: boolean;
+  } | null>(null);
+  const celebrationSequenceRef = useRef(0);
+  const completionTimersRef = useRef<Map<number, number>>(new Map());
   const filterScrollRef = useRef<HTMLDivElement | null>(null);
   const notificationRef = useRef<HTMLDivElement | null>(null);
   const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
@@ -746,6 +764,14 @@ export default function Page() {
   }, []);
 
   useEffect(() => {
+    const completionTimers = completionTimersRef.current;
+    return () => {
+      completionTimers.forEach((timer) => window.clearTimeout(timer));
+      completionTimers.clear();
+    };
+  }, []);
+
+  useEffect(() => {
     if (openTaskMenuId === null) return;
 
     const handlePointerDown = (event: PointerEvent) => {
@@ -886,6 +912,20 @@ export default function Page() {
       },
       ...previous,
     ]);
+  };
+
+  const completeTaskWithCelebration = (id: number) => {
+    handleComplete(id);
+    setSwipingTask(null);
+    const celebrationId = ++celebrationSequenceRef.current;
+    setCelebrationIds((previous) => [...previous, celebrationId]);
+    const timer = window.setTimeout(() => {
+      setCelebrationIds((previous) =>
+        previous.filter((currentId) => currentId !== celebrationId),
+      );
+      completionTimersRef.current.delete(celebrationId);
+    }, 1700);
+    completionTimersRef.current.set(celebrationId, timer);
   };
 
   const handleRestore = (id: number) => {
@@ -2434,19 +2474,172 @@ export default function Page() {
               </div>
             ) : activeTab !== "analytics" ? (
               <div className="flex flex-col gap-3">
-                {filteredTasks.map((task) => (
+                {filteredTasks.map((task) => {
+                  const activeSwipe =
+                    swipingTask?.taskId === task.id ? swipingTask : null;
+                  const revealProgress = activeSwipe
+                    ? Math.min(
+                        1,
+                        Math.max(
+                          0,
+                          (activeSwipe.offset -
+                            activeSwipe.width * 0.15) /
+                            (activeSwipe.width * 0.35),
+                        ),
+                      )
+                    : 0;
+
+                  return (
                   <div
                     key={task.id}
-                    className="relative overflow-visible rounded-xl p-4 shadow-sm transition-all duration-300 hover:shadow-md"
-                    style={{
-                      background: `linear-gradient(to right, ${task.priority === "High" ? (isDarkMode ? "#ff6b6b" : "#ba1a1a") : isDarkMode ? "#6cf8bb" : "#006c49"} 0 6px, ${isDarkMode ? "#1e2238" : "#f3f5f1"} 6px 100%)`,
+                    className="relative rounded-xl"
+                    style={{ touchAction: "pan-y" }}
+                    onPointerDown={(event) => {
+                      if (
+                        event.target instanceof Element &&
+                        event.target.closest(
+                          "button, input, select, textarea, a, [role='button']",
+                        )
+                      ) {
+                        return;
+                      }
+
+                      taskSwipeRef.current = {
+                        taskId: task.id,
+                        pointerId: event.pointerId,
+                        startX: event.clientX,
+                        startY: event.clientY,
+                        width: event.currentTarget.clientWidth,
+                        offset: 0,
+                        isDragging: false,
+                      };
+                    }}
+                    onPointerMove={(event) => {
+                      const gesture = taskSwipeRef.current;
+                      if (!gesture || gesture.pointerId !== event.pointerId) {
+                        return;
+                      }
+
+                      const deltaX = event.clientX - gesture.startX;
+                      const deltaY = event.clientY - gesture.startY;
+                      if (!gesture.isDragging) {
+                        if (Math.abs(deltaX) < 8) return;
+                        if (Math.abs(deltaY) >= Math.abs(deltaX) || deltaX > 0) {
+                          taskSwipeRef.current = null;
+                          return;
+                        }
+                        gesture.isDragging = true;
+                        event.currentTarget.setPointerCapture(event.pointerId);
+                      }
+
+                      event.preventDefault();
+                      const offset = Math.min(
+                        Math.max(0, -deltaX),
+                        gesture.width / 2,
+                      );
+                      const isReady = -deltaX >= gesture.width / 2;
+                      gesture.offset = offset;
+                      setSwipingTask({
+                        taskId: task.id,
+                        offset,
+                        width: gesture.width,
+                        isReady,
+                      });
+                    }}
+                    onPointerUp={(event) => {
+                      const gesture = taskSwipeRef.current;
+                      if (gesture?.pointerId === event.pointerId) {
+                        taskSwipeRef.current = null;
+                        if (
+                          gesture.isDragging &&
+                          gesture.offset >= gesture.width / 2
+                        ) {
+                          completeTaskWithCelebration(task.id);
+                        } else {
+                          setSwipingTask((current) =>
+                            current?.taskId === task.id ? null : current,
+                          );
+                        }
+                      }
+                    }}
+                    onPointerCancel={() => {
+                      taskSwipeRef.current = null;
+                      setSwipingTask((current) =>
+                        current?.taskId === task.id ? null : current,
+                      );
                     }}
                   >
+                    <div
+                      aria-hidden="true"
+                      className={[
+                        "absolute inset-y-0 right-2 flex w-20 flex-col items-center justify-center gap-1",
+                        isDarkMode ? "text-[#6cf8bb]" : "text-[#006c49]",
+                      ].join(" ")}
+                      style={{
+                        opacity: revealProgress,
+                        transition: activeSwipe
+                          ? "opacity 100ms linear"
+                          : "opacity 180ms ease-out",
+                      }}
+                    >
+                      <span
+                        className={[
+                          "flex items-center justify-center rounded-full border-2 transition-colors",
+                          activeSwipe?.isReady
+                            ? "shadow-lg ring-4"
+                            : "",
+                          isDarkMode
+                            ? activeSwipe?.isReady
+                              ? "border-[#6cf8bb] bg-[#6cf8bb] text-[#1e2238] ring-[#6cf8bb]/40"
+                              : "border-[#6cf8bb] bg-transparent text-[#6cf8bb]"
+                            : activeSwipe?.isReady
+                              ? "border-[#006c49] bg-[#006c49] text-white ring-[#006c49]/25"
+                              : "border-[#006c49] bg-transparent text-[#006c49]",
+                        ].join(" ")}
+                        style={{
+                          width: `${16 + revealProgress * 40}px`,
+                          height: `${16 + revealProgress * 40}px`,
+                          transition: activeSwipe
+                            ? "width 70ms linear, height 70ms linear"
+                            : "width 180ms ease-out, height 180ms ease-out",
+                        }}
+                      >
+                        <Check
+                          className="h-6 w-6 transition-transform duration-100 ease-out"
+                          strokeWidth={2.5}
+                          style={{
+                            transform: `scale(${0.4 + revealProgress * 0.6})`,
+                          }}
+                        />
+                      </span>
+                      <span
+                        className={[
+                          "text-[11px] font-semibold",
+                          activeSwipe?.isReady ? "font-bold" : "",
+                        ].join(" ")}
+                        style={{
+                          opacity: activeSwipe?.isReady ? 1 : revealProgress,
+                        }}
+                      >
+                        {activeSwipe?.isReady ? "Release" : "Done"}
+                      </span>
+                    </div>
+                    <div
+                      className="relative rounded-xl p-4 shadow-sm transition-shadow hover:shadow-md"
+                      style={{
+                        background: `linear-gradient(to right, ${task.priority === "High" ? (isDarkMode ? "#ff6b6b" : "#ba1a1a") : isDarkMode ? "#6cf8bb" : "#006c49"} 0 6px, ${isDarkMode ? "#1e2238" : "#f3f5f1"} 6px 100%)`,
+                        transform: `translateX(-${swipingTask?.taskId === task.id ? swipingTask.offset : 0}px)`,
+                        transition:
+                          swipingTask?.taskId === task.id
+                            ? "transform 70ms linear"
+                            : "transform 260ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 180ms ease",
+                      }}
+                    >
                     <div className="flex items-start gap-3">
                       <button
                         type="button"
                         aria-label="Mark task complete"
-                        onClick={() => handleComplete(task.id)}
+                        onClick={() => completeTaskWithCelebration(task.id)}
                         className="new-task-complete-checkbox mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#f2f4f6] text-transparent transition-colors hover:bg-[#6cf8bb] hover:text-[#00714d]"
                       >
                         <Check className="h-[16px] w-[16px] font-bold" />
@@ -2552,8 +2745,10 @@ export default function Page() {
                         )}
                       </div>
                     </div>
+                    </div>
                   </div>
-                ))}
+                  );
+                })}
               </div>
             ) : (
               <div className="flex w-full flex-col gap-5">
@@ -3332,6 +3527,21 @@ export default function Page() {
           </div>
         )}
       </main>
+
+      {celebrationIds.map((celebrationId) => (
+        <div
+          key={celebrationId}
+          aria-hidden="true"
+          className="task-confetti-burst pointer-events-none fixed inset-0 z-[100]"
+        >
+          {Array.from({ length: 20 }, (_, particleIndex) => (
+            <span
+              key={particleIndex}
+              className="task-confetti-particle"
+            />
+          ))}
+        </div>
+      ))}
 
       <nav className="fixed inset-x-0 bottom-0 z-50 pointer-events-none pb-safe">
         <div className="mx-auto flex max-w-[480px] items-center gap-2 px-5 pb-4 pt-2">
