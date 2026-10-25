@@ -729,8 +729,20 @@ export default function Page() {
   ]);
 
   useEffect(() => {
-    const timer = window.setInterval(() => setCurrentTime(new Date()), 60000);
-    return () => window.clearInterval(timer);
+    const refreshCurrentTime = () => setCurrentTime(new Date());
+    const timer = window.setInterval(refreshCurrentTime, 60000);
+    const refreshWhenVisible = () => {
+      if (document.visibilityState === "visible") refreshCurrentTime();
+    };
+
+    window.addEventListener("focus", refreshCurrentTime);
+    document.addEventListener("visibilitychange", refreshWhenVisible);
+
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener("focus", refreshCurrentTime);
+      document.removeEventListener("visibilitychange", refreshWhenVisible);
+    };
   }, []);
 
   useEffect(() => {
@@ -1307,7 +1319,6 @@ export default function Page() {
   const taskCalendar = useMemo(() => {
     const year = taskCalendarMonth.getFullYear();
     const month = taskCalendarMonth.getMonth();
-    const monthKey = `${year}-${String(month + 1).padStart(2, "0")}`;
     const firstDayOffset = (new Date(year, month, 1).getDay() + 6) % 7;
     const daysInMonth = new Date(year, month + 1, 0).getDate();
     const tasksByDate = taskList.reduce<Record<string, number>>(
@@ -1325,19 +1336,45 @@ export default function Page() {
           dateKey = getLocalDateKey(relativeDate);
         }
 
-        if (dateKey.startsWith(monthKey)) {
+        if (/^\d{4}-\d{2}-\d{2}$/.test(dateKey)) {
           counts[dateKey] = (counts[dateKey] ?? 0) + 1;
         }
         return counts;
       },
       {},
     );
+    const weekStart = new Date(
+      currentTime.getFullYear(),
+      currentTime.getMonth(),
+      currentTime.getDate(),
+    );
+    weekStart.setDate(weekStart.getDate() - ((weekStart.getDay() + 6) % 7));
+    const todayKey = getLocalDateKey(currentTime);
+    const weekDays = Array.from({ length: 7 }, (_, index) => {
+      const date = new Date(weekStart);
+      date.setDate(weekStart.getDate() + index);
+      const key = getLocalDateKey(date);
+
+      return {
+        day: date.getDate(),
+        key,
+        weekday: date.toLocaleDateString("en-US", { weekday: "narrow" }),
+        label: date.toLocaleDateString("en-US", {
+          weekday: "long",
+          month: "long",
+          day: "numeric",
+        }),
+        taskCount: tasksByDate[key] ?? 0,
+        isToday: key === todayKey,
+      };
+    });
 
     return {
       label: taskCalendarMonth.toLocaleDateString("en-US", {
         month: "long",
         year: "numeric",
       }),
+      weekDays,
       days: [
         ...Array.from({ length: firstDayOffset }, () => null),
         ...Array.from({ length: daysInMonth }, (_, index) => {
@@ -1985,58 +2022,42 @@ export default function Page() {
               className={
                 activeTab === "analytics"
                   ? "hidden"
-                  : "flex items-center justify-between rounded-xl bg-[#f2f4f6] px-4 py-3 shadow-sm"
+                  : [
+                      "flex items-center justify-between rounded-2xl border px-4 py-3.5 shadow-sm",
+                      isDarkMode
+                        ? "border-[#39415e] bg-[#1e2238]"
+                        : "border-[#d9e5dd] bg-[#f3f7f4]",
+                    ].join(" ")
               }
             >
               <div className="flex min-w-0 items-center gap-3">
-                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#6cf8bb] text-[#00714d]">
-                  <Bolt className="h-[18px] w-[18px]" />
+                <div
+                  className={[
+                    "flex h-10 w-10 shrink-0 items-center justify-center rounded-xl",
+                    isDarkMode
+                      ? "bg-[#30364f] text-[#6cf8bb]"
+                      : "bg-[#006c49] text-white",
+                  ].join(" ")}
+                >
+                  <CheckCheck className="h-5 w-5" />
                 </div>
                 <div className="min-w-0">
                   <div
                     id="task-counter"
-                    className="truncate text-[18px] font-semibold tracking-[-0.01em] text-[#2d3135]"
+                    className="truncate text-[17px] font-bold tracking-[-0.02em] text-[#2d3135]"
                   >
                     {remaining} {remaining === 1 ? "task" : "tasks"} remaining
                     today
                   </div>
-                  <div className="text-[11px] font-medium tracking-[0.02em] text-[#46464d]">
+                  <div
+                    className={[
+                      "mt-0.5 text-[11px] font-medium tracking-[0.02em]",
+                      isDarkMode ? "text-[#c2c5e2]" : "text-[#59665f]",
+                    ].join(" ")}
+                  >
                     {focusProgress}% on track · Live focus flow
                   </div>
                 </div>
-              </div>
-              <div className="relative flex h-9 w-9 shrink-0 items-center justify-center">
-                <svg className="h-9 w-9 -rotate-90" viewBox="0 0 36 36">
-                  <circle
-                    cx="18"
-                    cy="18"
-                    r="14"
-                    stroke="currentColor"
-                    strokeWidth="3"
-                    fill="none"
-                    className="text-[#e0e3e5]"
-                  />
-                  <circle
-                    cx="18"
-                    cy="18"
-                    r="14"
-                    stroke="currentColor"
-                    strokeWidth="3"
-                    fill="none"
-                    strokeDasharray="88"
-                    strokeDashoffset={88 - (88 * focusProgress) / 100}
-                    strokeLinecap="round"
-                    className="text-[#006c49]"
-                  />
-                </svg>
-                <span
-                  className={[
-                    "absolute text-[10px] font-semibold",
-                    isDarkMode ? "text-[#006c49]" : "text-[#2d3135]",
-                  ].join(" ")}
-                >
-                  {focusProgress}%
-                </span>
               </div>
             </div>
 
@@ -2243,6 +2264,52 @@ export default function Page() {
                     </span>
                   </button>
                 </div>
+                {!isTaskCalendarOpen && (
+                  <div className="mt-3 grid grid-cols-7 gap-1.5 text-center">
+                    {taskCalendar.weekDays.map((day) => (
+                      <div
+                        key={day.key}
+                        aria-label={`${day.label}${day.taskCount ? `, ${day.taskCount} ${day.taskCount === 1 ? "task" : "tasks"}` : ""}`}
+                        className={[
+                          "task-calendar-day flex min-h-14 flex-col items-center justify-center gap-y-0.5 rounded-lg px-1 py-2 text-[11px] font-medium transition-colors",
+                          day.isToday
+                            ? [
+                                "current-task-calendar-day ring-2 ring-inset",
+                                isDarkMode
+                                  ? "bg-[#30364f] text-[#6cf8bb] ring-[#6cf8bb]"
+                                  : "bg-[#e0eee6] text-[#006c49] ring-[#006c49]",
+                              ].join(" ")
+                            : "",
+                          !day.isToday && day.taskCount > 0
+                            ? "bg-[#f2f4f6] text-[#46464d]"
+                            : !day.isToday
+                              ? "text-[#77767e]"
+                              : "",
+                        ].join(" ")}
+                      >
+                        <span className="text-[9px] font-semibold uppercase leading-3 tracking-wide">
+                          {day.weekday}
+                        </span>
+                        <span className="text-[12px] font-semibold leading-3">
+                          {day.day}
+                        </span>
+                        {day.taskCount > 0 && (
+                          <span className="mt-0.5 flex max-w-8 flex-wrap justify-center gap-0.5">
+                            {Array.from(
+                              { length: day.taskCount },
+                              (_, dotIndex) => (
+                                <span
+                                  key={dotIndex}
+                                  className="block h-1.5 w-1.5 shrink-0 rounded-full bg-[#006c49]"
+                                />
+                              ),
+                            )}
+                          </span>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
                 {isTaskCalendarOpen && (
                   <>
                     <div className="mt-3 flex items-center justify-center gap-3">
@@ -2490,22 +2557,59 @@ export default function Page() {
               </div>
             ) : (
               <div className="flex w-full flex-col gap-5">
-                <div className="relative overflow-hidden rounded-xl bg-[#1e2238] p-5 text-white shadow-md">
-                  <div className="absolute -bottom-8 -right-8 h-36 w-36 rounded-full bg-[#6ffbbe] opacity-10 blur-2xl" />
+                <div
+                  className={[
+                    "relative overflow-hidden rounded-xl p-5 shadow-md",
+                    isDarkMode
+                      ? "bg-[#1e2238] text-white"
+                      : "bg-[#dcebe2] text-[#18352b]",
+                  ].join(" ")}
+                >
+                  <div
+                    className={[
+                      "absolute -bottom-8 -right-8 h-36 w-36 rounded-full bg-[#6ffbbe] blur-2xl",
+                      isDarkMode ? "opacity-10" : "opacity-20",
+                    ].join(" ")}
+                  />
+                  <div
+                    className={[
+                      "absolute right-4 top-2",
+                      isDarkMode ? "text-[#c0c1ff]/20" : "text-[#006c49]/15",
+                    ].join(" ")}
+                  >
+                    <Sparkles className="h-[76px] w-[76px]" />
+                  </div>
                   <div className="relative z-10">
                     <div className="flex items-center justify-between">
-                      <span className="inline-flex items-center gap-1 rounded-full bg-[#6cf8bb] px-2.5 py-1 text-[10px] font-semibold text-[#00714d]">
+                      <span
+                        className={[
+                          "inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[10px] font-semibold",
+                          isDarkMode
+                            ? "bg-[#6cf8bb] text-[#00714d]"
+                            : "bg-[#006c49] text-white",
+                        ].join(" ")}
+                      >
                         <BarChart3 className="h-[14px] w-[14px]" />
                         Weekly overview
                       </span>
-                      <span className="text-[11px] text-[#c2c5e2]">
+                      <span
+                        className={[
+                          "text-[11px]",
+                          isDarkMode ? "text-[#c2c5e2]" : "text-[#46685a]",
+                        ].join(" ")}
+                      >
                         Live data
                       </span>
                     </div>
                     <h2 className="mt-4 text-[28px] font-semibold tracking-[-0.03em]">
                       Your momentum
                     </h2>
-                    <p className="mt-1 max-w-[300px] text-[13px] text-[#dee1ff]">
+                    <p
+                      className={[
+                        "mt-1 max-w-[300px] text-[13px]",
+                        isDarkMode ? "text-[#dee1ff]" : "text-[#365b4a]",
+                      ].join(" ")}
+                    >
                       A clear view of your progress across active and completed
                       tasks.
                     </p>
@@ -2574,7 +2678,7 @@ export default function Page() {
                       icon: Target,
                     },
                     {
-                      label: "Tracked tasks",
+                      label: "All tasks",
                       value: analytics.totalTrackedTasks,
                       icon: Sparkles,
                     },
@@ -2904,7 +3008,12 @@ export default function Page() {
                     <button
                       type="button"
                       onClick={exportMonthlyReport}
-                      className="monthly-export-button inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-[#2d3135] px-3 py-2 text-[11px] font-semibold text-white transition-colors hover:bg-[#1e2238]"
+                      className={[
+                        "monthly-export-button inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-2 text-[11px] font-semibold transition-colors",
+                        isDarkMode
+                          ? "bg-[#6cf8bb] text-[#1e2238] hover:bg-[#86ffc7]"
+                          : "bg-[#006c49] text-white hover:bg-[#005236]",
+                      ].join(" ")}
                     >
                       <Download className="h-3.5 w-3.5" />
                       Export
@@ -2916,18 +3025,47 @@ export default function Page() {
           </div>
         ) : (
           <div className="flex w-full flex-col gap-5">
-            <div className="relative overflow-hidden rounded-xl bg-[#1e2238] p-5 text-white shadow-md">
-              <div className="absolute -bottom-5 -right-5 h-28 w-28 rounded-full bg-[#6ffbbe] opacity-10 blur-2xl" />
-              <div className="absolute right-4 top-2 text-[#c0c1ff]/20">
+            <div
+              className={[
+                "relative overflow-hidden rounded-xl p-5 shadow-md",
+                isDarkMode
+                  ? "bg-[#1e2238] text-white"
+                  : "bg-[#dcebe2] text-[#18352b]",
+              ].join(" ")}
+            >
+              <div
+                className={[
+                  "absolute -bottom-5 -right-5 h-28 w-28 rounded-full bg-[#6ffbbe] blur-2xl",
+                  isDarkMode ? "opacity-10" : "opacity-20",
+                ].join(" ")}
+              />
+              <div
+                className={[
+                  "absolute right-4 top-2",
+                  isDarkMode ? "text-[#c0c1ff]/20" : "text-[#006c49]/15",
+                ].join(" ")}
+              >
                 <Sparkles className="h-[76px] w-[76px]" />
               </div>
               <div className="relative z-10 flex flex-col gap-3">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="inline-flex items-center gap-1 rounded-full bg-[#6cf8bb] px-2.5 py-1 text-[10px] font-semibold text-[#00714d]">
+                  <span
+                    className={[
+                      "inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[10px] font-semibold",
+                      isDarkMode
+                        ? "bg-[#6cf8bb] text-[#00714d]"
+                        : "bg-[#006c49] text-white",
+                    ].join(" ")}
+                  >
                     <Bolt className="h-[14px] w-[14px]" />
                     Weekly High
                   </span>
-                  <span className="text-[12px] font-medium text-[#dee1ff]">
+                  <span
+                    className={[
+                      "text-[12px] font-medium",
+                      isDarkMode ? "text-[#dee1ff]" : "text-[#365b4a]",
+                    ].join(" ")}
+                  >
                     {completedList.length} completed
                   </span>
                 </div>
@@ -2935,7 +3073,12 @@ export default function Page() {
                   <div className="text-[28px] font-semibold tracking-[-0.03em]">
                     Momentum is strong
                   </div>
-                  <p className="mt-1 text-[13px] text-[#dee1ff]">
+                  <p
+                    className={[
+                      "mt-1 text-[13px]",
+                      isDarkMode ? "text-[#dee1ff]" : "text-[#365b4a]",
+                    ].join(" ")}
+                  >
                     You closed {analytics.completedToday}{" "}
                     {analytics.completedToday === 1 ? "task" : "tasks"} today.
                   </p>
@@ -2944,7 +3087,12 @@ export default function Page() {
                   <div className="text-[30px] font-semibold tracking-[-0.03em]">
                     {analytics.completionRate}%
                   </div>
-                  <div className="text-[11px] text-[#c2c5e2]">
+                  <div
+                    className={[
+                      "text-[11px]",
+                      isDarkMode ? "text-[#c2c5e2]" : "text-[#46685a]",
+                    ].join(" ")}
+                  >
                     completion rate
                   </div>
                 </div>
@@ -2953,18 +3101,29 @@ export default function Page() {
                   aria-label={`Completion rate ${focusProgress}% out of 100%`}
                 >
                   <div
-                    className="h-2 min-w-0 flex-1 overflow-hidden rounded-full bg-[#0d1730]"
+                    className={[
+                      "h-2 min-w-0 flex-1 overflow-hidden rounded-full",
+                      isDarkMode ? "bg-[#0d1730]" : "bg-[#c3d9cc]",
+                    ].join(" ")}
                     role="progressbar"
                     aria-valuemin={0}
                     aria-valuemax={100}
                     aria-valuenow={focusProgress}
                   >
                     <div
-                      className="h-full rounded-full bg-[#6cf8bb] transition-[width] duration-500"
+                      className={[
+                        "h-full rounded-full transition-[width] duration-500",
+                        isDarkMode ? "bg-[#6cf8bb]" : "bg-[#006c49]",
+                      ].join(" ")}
                       style={{ width: `${focusProgress}%` }}
                     />
                   </div>
-                  <span className="shrink-0 text-[11px] font-semibold text-[#6cf8bb]">
+                  <span
+                    className={[
+                      "shrink-0 text-[11px] font-semibold",
+                      isDarkMode ? "text-[#6cf8bb]" : "text-[#006c49]",
+                    ].join(" ")}
+                  >
                     100%
                   </span>
                 </div>
@@ -3012,7 +3171,9 @@ export default function Page() {
                       className={[
                         "shrink-0 rounded-full px-3 py-1.5 text-[11px] font-medium transition-all",
                         doneFilter === filter
-                          ? "bg-[#2d3135] text-white shadow-sm"
+                          ? isDarkMode
+                            ? "bg-[#6cf8bb] text-[#1e2238] shadow-sm"
+                            : "bg-[#006c49] text-white shadow-sm"
                           : "bg-[#f2f4f6] text-[#46464d] hover:bg-[#eceef0]",
                       ].join(" ")}
                     >
@@ -3033,10 +3194,10 @@ export default function Page() {
 
             {groupedCompleted.length === 0 ? (
               <div className="flex flex-col items-center justify-center rounded-xl bg-[#fafafc] p-8 text-center shadow-sm">
-                <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[#f2f4f6] text-[#46464d]">
-                  <FolderSearch className="h-[24px] w-[24px]" />
+                <div className="empty-state-icon mb-3 flex h-14 w-14 items-center justify-center rounded-full bg-[#6cf8bb] text-[#006c49]">
+                  <FolderSearch className="h-[30px] w-[30px]" />
                 </div>
-                <h4 className="mt-3 text-[18px] font-semibold text-[#2d3135]">
+                <h4 className="text-[18px] font-semibold text-[#2d3135]">
                   No matching completed tasks
                 </h4>
                 <p className="mt-1 text-[12px] text-[#77767e]">
@@ -3067,7 +3228,7 @@ export default function Page() {
                           <span className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[#46464d]">
                             {group.label}
                           </span>
-                          <span className="done-month-task-count rounded-full bg-[#d8fbe9] px-2 py-0.5 text-[10px] font-medium text-[#006c49]">
+                          <span className="done-month-task-count rounded-full bg-[#006c49] px-2 py-0.5 text-[10px] font-semibold text-white">
                             {group.items.length} task
                             {group.items.length > 1 ? "s" : ""}
                           </span>
@@ -3188,10 +3349,10 @@ export default function Page() {
               <span
                 className={[
                   "flex h-full w-full flex-col items-center justify-center rounded-full transition-colors",
-                  activeTab === "new-task" && !isAddFormOpen
+                  activeTab === "new-task"
                     ? isDarkMode
-                      ? "bg-[#6cf8bb] font-semibold text-[#1e2238]"
-                      : "bg-[#006c49] font-semibold text-white"
+                      ? "font-semibold text-[#6cf8bb]"
+                      : "font-semibold text-[#006c49]"
                     : "",
                 ].join(" ")}
               >
@@ -3218,8 +3379,8 @@ export default function Page() {
                   "flex h-full w-full flex-col items-center justify-center rounded-full transition-colors",
                   activeTab === "done"
                     ? isDarkMode
-                      ? "bg-[#6cf8bb] font-semibold text-[#1e2238]"
-                      : "bg-[#006c49] font-semibold text-white"
+                      ? "font-semibold text-[#6cf8bb]"
+                      : "font-semibold text-[#006c49]"
                     : "",
                 ].join(" ")}
               >
@@ -3246,8 +3407,8 @@ export default function Page() {
                   "flex h-full w-full flex-col items-center justify-center rounded-full transition-colors",
                   activeTab === "analytics"
                     ? isDarkMode
-                      ? "bg-[#6cf8bb] font-semibold text-[#1e2238]"
-                      : "bg-[#006c49] font-semibold text-white"
+                      ? "font-semibold text-[#6cf8bb]"
+                      : "font-semibold text-[#006c49]"
                     : "",
                 ].join(" ")}
               >
@@ -3270,24 +3431,20 @@ export default function Page() {
               resetTaskForm();
               setIsAddFormOpen(true);
             }}
-            className="pointer-events-auto flex h-[72px] w-[88px] shrink-0 items-center justify-center text-[#46464d]"
+            className="pointer-events-auto flex h-[72px] w-[88px] shrink-0 items-center justify-center rounded-full text-[#46464d] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6cf8bb] focus-visible:ring-offset-2"
           >
             <span
               className={[
-                "flex h-full w-full flex-col items-center justify-center rounded-full px-1.5 shadow-[0_4px_14px_rgba(30,34,56,0.14)] transition-colors",
-                isAddFormOpen
-                  ? isDarkMode
-                    ? "bg-[#6cf8bb] text-[#1e2238]"
-                    : "bg-[#006c49] text-white"
-                  : isDarkMode
-                    ? "border border-[#39415e] bg-[#1e2238] text-[#6cf8bb]"
-                    : "bg-[#fafafc] text-[#006c49]",
+                "flex h-full w-full flex-col items-center justify-center rounded-full px-1.5 shadow-[0_6px_18px_rgba(0,108,73,0.32)] transition-all hover:-translate-y-0.5 hover:shadow-[0_8px_22px_rgba(0,108,73,0.38)] active:translate-y-0 active:scale-[0.97]",
+                isDarkMode
+                  ? "bg-[#6cf8bb] text-[#1e2238] hover:bg-[#86ffc7]"
+                  : "bg-[#006c49] text-white hover:bg-[#005236]",
               ].join(" ")}
             >
               <span className="flex h-9 w-9 items-center justify-center rounded-full">
-                <CirclePlus className="h-[22px] w-[22px]" />
+                <CirclePlus className="h-6 w-6" strokeWidth={2.5} />
               </span>
-              <span className="mt-0.5 text-[10px] font-medium leading-3">
+              <span className="mt-0.5 text-[11px] font-bold leading-3">
                 Add Task
               </span>
             </span>
