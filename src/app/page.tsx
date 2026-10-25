@@ -2047,19 +2047,7 @@ export default function Page() {
                   : "rounded-xl bg-[#fafafc] p-4 shadow-sm"
               }
             >
-              {!isAddFormOpen ? (
-                <button
-                  type="button"
-                  onClick={() => {
-                    resetTaskForm();
-                    setIsAddFormOpen(true);
-                  }}
-                  className="flex w-full items-center justify-center gap-2 rounded-lg bg-[#2d3135] px-4 py-3 text-[14px] font-semibold text-white transition-colors hover:bg-[#1e2238]"
-                >
-                  <CirclePlus className="h-[20px] w-[20px]" />
-                  Add new task
-                </button>
-              ) : (
+              {isAddFormOpen && (
                 <div className="modal-backdrop fixed inset-0 z-[70] flex items-center justify-center bg-[#2d3135]/35 px-5">
                   <div className="max-h-[calc(100vh-7rem)] w-full max-w-[440px] overflow-y-auto rounded-xl bg-[#fafafc] p-4 shadow-[0_16px_40px_rgba(25,28,30,0.2)]">
                     <form
@@ -3185,8 +3173,8 @@ export default function Page() {
       </main>
 
       <nav className="fixed inset-x-0 bottom-0 z-50 pointer-events-none pb-safe">
-        <div className="mx-auto max-w-[480px] px-5 pb-4 pt-2">
-          <div className="pointer-events-auto flex h-16 items-center justify-around rounded-full bg-[#fafafc]/90 px-4 shadow-[0_12px_32px_-6px_rgba(30,34,56,0.12),0_4px_12px_-2px_rgba(30,34,56,0.04)] backdrop-blur-xl">
+        <div className="mx-auto flex max-w-[480px] items-center gap-2 px-5 pb-4 pt-2">
+          <div className="pointer-events-auto flex h-[72px] min-w-0 flex-1 items-stretch rounded-full bg-[#fafafc]/90 p-1 shadow-[0_12px_32px_-6px_rgba(30,34,56,0.12),0_4px_12px_-2px_rgba(30,34,56,0.04)] backdrop-blur-xl">
             <button
               type="button"
               onClick={() => {
@@ -3194,14 +3182,26 @@ export default function Page() {
                 handleTabChange("new-task");
               }}
               className={[
-                "flex min-h-[44px] min-w-[44px] flex-col items-center justify-center py-1 transition-colors",
-                activeTab === "new-task"
-                  ? "font-semibold text-[#006c49]"
-                  : "text-[#46464d]",
+                "flex min-h-0 min-w-0 flex-1 items-center justify-center p-1 text-[#46464d]",
               ].join(" ")}
             >
-              <CheckCircle2 className="h-[22px] w-[22px]" />
-              <span className="mt-1 text-[11px] font-medium">New Task</span>
+              <span
+                className={[
+                  "flex h-full w-full flex-col items-center justify-center rounded-full transition-colors",
+                  activeTab === "new-task" && !isAddFormOpen
+                    ? isDarkMode
+                      ? "bg-[#6cf8bb] font-semibold text-[#1e2238]"
+                      : "bg-[#006c49] font-semibold text-white"
+                    : "",
+                ].join(" ")}
+              >
+                <span className="flex h-8 w-8 items-center justify-center">
+                  <CheckCircle2 className="h-[22px] w-[22px]" />
+                </span>
+                <span className="mt-0.5 text-[11px] font-medium leading-3">
+                  New Task
+                </span>
+              </span>
             </button>
             <button
               type="button"
@@ -3210,14 +3210,26 @@ export default function Page() {
                 handleTabChange("done");
               }}
               className={[
-                "flex min-h-[44px] min-w-[44px] flex-col items-center justify-center py-1 transition-colors",
-                activeTab === "done"
-                  ? "font-semibold text-[#006c49]"
-                  : "text-[#46464d]",
+                "flex min-h-0 min-w-0 flex-1 items-center justify-center p-1 text-[#46464d]",
               ].join(" ")}
             >
-              <Target className="h-[22px] w-[22px]" />
-              <span className="mt-1 text-[11px] font-medium">Done</span>
+              <span
+                className={[
+                  "flex h-full w-full flex-col items-center justify-center rounded-full transition-colors",
+                  activeTab === "done"
+                    ? isDarkMode
+                      ? "bg-[#6cf8bb] font-semibold text-[#1e2238]"
+                      : "bg-[#006c49] font-semibold text-white"
+                    : "",
+                ].join(" ")}
+              >
+                <span className="flex h-8 w-8 items-center justify-center">
+                  <Target className="h-[22px] w-[22px]" />
+                </span>
+                <span className="mt-0.5 text-[11px] font-medium leading-3">
+                  Done
+                </span>
+              </span>
             </button>
             <button
               type="button"
@@ -3226,16 +3238,60 @@ export default function Page() {
                 handleTabChange("analytics");
               }}
               className={[
-                "flex min-h-[44px] min-w-[44px] flex-col items-center justify-center py-1 transition-colors",
-                activeTab === "analytics"
-                  ? "font-semibold text-[#006c49]"
-                  : "text-[#46464d]",
+                "flex min-h-0 min-w-0 flex-1 items-center justify-center p-1 text-[#46464d]",
               ].join(" ")}
             >
-              <BarChart3 className="h-[22px] w-[22px]" />
-              <span className="mt-1 text-[11px] font-medium">Analytics</span>
+              <span
+                className={[
+                  "flex h-full w-full flex-col items-center justify-center rounded-full transition-colors",
+                  activeTab === "analytics"
+                    ? isDarkMode
+                      ? "bg-[#6cf8bb] font-semibold text-[#1e2238]"
+                      : "bg-[#006c49] font-semibold text-white"
+                    : "",
+                ].join(" ")}
+              >
+                <span className="flex h-8 w-8 items-center justify-center">
+                  <BarChart3 className="h-[22px] w-[22px]" />
+                </span>
+                <span className="mt-0.5 text-[11px] font-medium leading-3">
+                  Analytics
+                </span>
+              </span>
             </button>
           </div>
+          <button
+            type="button"
+            aria-label="Add new task"
+            aria-pressed={isAddFormOpen}
+            onClick={() => {
+              closeDeletedTasks();
+              handleTabChange("new-task");
+              resetTaskForm();
+              setIsAddFormOpen(true);
+            }}
+            className="pointer-events-auto flex h-[72px] w-[88px] shrink-0 items-center justify-center text-[#46464d]"
+          >
+            <span
+              className={[
+                "flex h-full w-full flex-col items-center justify-center rounded-full px-1.5 shadow-[0_4px_14px_rgba(30,34,56,0.14)] transition-colors",
+                isAddFormOpen
+                  ? isDarkMode
+                    ? "bg-[#6cf8bb] text-[#1e2238]"
+                    : "bg-[#006c49] text-white"
+                  : isDarkMode
+                    ? "border border-[#39415e] bg-[#1e2238] text-[#6cf8bb]"
+                    : "bg-[#fafafc] text-[#006c49]",
+              ].join(" ")}
+            >
+              <span className="flex h-9 w-9 items-center justify-center rounded-full">
+                <CirclePlus className="h-[22px] w-[22px]" />
+              </span>
+              <span className="mt-0.5 text-[10px] font-medium leading-3">
+                Add Task
+              </span>
+            </span>
+          </button>
         </div>
       </nav>
     </div>
