@@ -2114,7 +2114,7 @@ export default function Page() {
                           </label>
                           <input
                             id="new-task-deadline"
-                            className="block w-full min-w-0 max-w-full rounded-lg bg-[#f2f4f6] px-3 py-2.5 text-[12px] text-[#2d3135] focus:outline-none focus:ring-2 focus:ring-[#6cf8bb]"
+                            className="task-date-time-input block w-full min-w-0 max-w-full rounded-lg bg-[#f2f4f6] px-3 py-2.5 text-[12px] text-[#2d3135] focus:outline-none focus:ring-2 focus:ring-[#6cf8bb]"
                             type="date"
                             value={newTaskDeadline}
                             onChange={(event) =>
@@ -2134,7 +2134,7 @@ export default function Page() {
                           </label>
                           <input
                             id="new-task-deadline-time"
-                            className="block w-full min-w-0 max-w-full rounded-lg bg-[#f2f4f6] px-3 py-2.5 text-[12px] text-[#2d3135] focus:outline-none focus:ring-2 focus:ring-[#6cf8bb]"
+                            className="task-date-time-input block w-full min-w-0 max-w-full rounded-lg bg-[#f2f4f6] px-3 py-2.5 text-[12px] text-[#2d3135] focus:outline-none focus:ring-2 focus:ring-[#6cf8bb]"
                             type="time"
                             value={newTaskDeadlineTime}
                             onChange={(event) =>
