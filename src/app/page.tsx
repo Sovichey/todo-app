@@ -2206,7 +2206,7 @@ export default function Page() {
                   </div>
                 </div>
               )}
-              <div className="mt-3 flex items-center gap-2 rounded-lg bg-[#f2f4f6] px-3 py-2">
+              <div className="flex items-center gap-2 rounded-lg bg-[#f2f4f6] px-3 py-2">
                 <Search className="h-[18px] w-[18px] text-[#77767e]" />
                 <input
                   className="min-w-0 flex-1 bg-transparent text-[14px] text-[#2d3135] placeholder:text-[#77767e] focus:outline-none"
