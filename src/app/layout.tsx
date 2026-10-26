@@ -16,9 +16,9 @@ export const metadata: Metadata = {
   title: "TverTask",
   description: "Todo task management dashboard",
   icons: {
-    icon: "/LogoTverTask.png",
-    shortcut: "/LogoTverTask.png",
-    apple: "/LogoTverTask.png",
+    icon: "/New-logo.png",
+    shortcut: "/New-logo.png",
+    apple: "/New-logo.png",
   },
 };
 

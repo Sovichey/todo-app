@@ -1465,10 +1465,10 @@ export default function Page() {
           <div className="text-center">
             <Image
               alt="TverTask App Logo"
-              className="mx-auto h-12 w-12 rounded-full object-cover"
-              src="/LogoTverTask.png"
-              width={48}
-              height={48}
+              className="mx-auto h-16 w-16 rounded-full object-cover"
+              src="/New-logo.png"
+              width={64}
+              height={64}
             />
             <h1 className="mt-3 text-2xl font-semibold text-[#2d3135]">
               Reset your password
@@ -1569,10 +1569,10 @@ export default function Page() {
           <div className="text-center">
             <Image
               alt="TverTask App Logo"
-              className="mx-auto h-12 w-12 rounded-full object-cover"
-              src="/LogoTverTask.png"
-              width={48}
-              height={48}
+              className="mx-auto h-16 w-16 rounded-full object-cover"
+              src="/New-logo.png"
+              width={64}
+              height={64}
             />
             <h1 className="mt-3 text-2xl font-semibold text-[#2d3135]">
               Welcome to TverTask
@@ -1694,10 +1694,10 @@ export default function Page() {
           <div className="flex items-center gap-3">
             <Image
               alt="TverTask App Logo"
-              className="h-8 w-8 rounded-full object-cover"
-              src="/LogoTverTask.png"
-              width={32}
-              height={32}
+              className="h-12 w-12 rounded-full object-cover"
+              src="/New-logo.png"
+              width={48}
+              height={48}
             />
             <h1 className="text-[18px] font-semibold tracking-[-0.01em] text-[#2d3135]">
               TverTask
