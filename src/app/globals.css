@@ -244,6 +244,15 @@ input {
   display: none;
 }
 
+.monthly-completion-scroll {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.monthly-completion-scroll::-webkit-scrollbar {
+  display: none;
+}
+
 .filter-scroll:active {
   cursor: grabbing;
 }
@@ -644,11 +653,6 @@ input {
 
 .app-dark .monthly-export-card p {
   color: #cbd3ed;
-}
-
-.app-dark .monthly-export-card > div > div:first-child {
-  background-color: #d8fbe9;
-  color: #006c49;
 }
 
 .app-dark .monthly-export-button:hover {

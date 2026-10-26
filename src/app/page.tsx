@@ -281,13 +281,12 @@ function normalizeCreatedAt(value: unknown) {
   return new Date().toISOString();
 }
 
-function getYearMonthKeys(year: number, half: "first" | "second") {
-  const startMonth = half === "first" ? 0 : 6;
-
-  return Array.from({ length: 6 }, (_, index) => {
-    const month = new Date(year, startMonth + index, 1);
+function getYearMonthKeys(year: number, startMonth = 0) {
+  return Array.from({ length: 12 }, (_, index) => {
+    const monthIndex = (startMonth + index) % 12;
+    const month = new Date(year, monthIndex, 1);
     return {
-      key: `${year}-${String(startMonth + index + 1).padStart(2, "0")}`,
+      key: `${year}-${String(monthIndex + 1).padStart(2, "0")}`,
       label: month.toLocaleDateString("en-US", { month: "short" }),
     };
   });
@@ -395,15 +394,33 @@ export default function Page() {
   const completionTimersRef = useRef<Map<number, number>>(new Map());
   const filterScrollRef = useRef<HTMLDivElement | null>(null);
   const notificationRef = useRef<HTMLDivElement | null>(null);
+  const monthlyCompletionScrollRef = useRef<HTMLDivElement | null>(null);
   const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
   const [analyticsYear, setAnalyticsYear] = useState(new Date().getFullYear());
-  const [analyticsHalf, setAnalyticsHalf] = useState<"first" | "second">(
-    new Date().getMonth() < 6 ? "first" : "second",
-  );
   const [analyticsMonth, setAnalyticsMonth] = useState(
     () => new Date(new Date().getFullYear(), new Date().getMonth(), 1),
   );
   const storageKey = user ? `${STORAGE_KEY}:${user.id}` : STORAGE_KEY;
+
+  useEffect(() => {
+    if (activeTab !== "analytics" || analyticsYear !== new Date().getFullYear()) {
+      return;
+    }
+
+    const scrollContainer = monthlyCompletionScrollRef.current;
+    const currentMonth = scrollContainer?.querySelector<HTMLElement>(
+      "[data-current-month='true']",
+    );
+    if (!scrollContainer || !currentMonth) return;
+
+    const containerLeft = scrollContainer.getBoundingClientRect().left;
+    const monthLeft =
+      currentMonth.getBoundingClientRect().left -
+      containerLeft +
+      scrollContainer.scrollLeft;
+    scrollContainer.scrollLeft =
+      monthLeft - scrollContainer.clientWidth + currentMonth.clientWidth;
+  }, [activeTab, analyticsYear]);
 
   useEffect(() => {
     if (!supabase) return;
@@ -1189,10 +1206,7 @@ export default function Page() {
       },
       {},
     );
-    const monthlyCompletionCounts = getYearMonthKeys(
-      analyticsYear,
-      analyticsHalf,
-    ).map((month) => {
+    const monthlyCompletionCounts = getYearMonthKeys(analyticsYear).map((month) => {
       return { ...month, ...getMonthCounts(month.key) };
     });
 
@@ -1207,7 +1221,7 @@ export default function Page() {
       maxCategoryCount: Math.max(1, ...Object.values(categoryCounts)),
       monthlyCompletionCounts,
     };
-  }, [analyticsHalf, analyticsMonth, analyticsYear, completedList, taskList]);
+  }, [analyticsMonth, analyticsYear, completedList, taskList]);
 
   const exportMonthlyReport = () => {
     const monthLabel = analyticsMonth.toLocaleDateString("en-US", {
@@ -3113,50 +3127,40 @@ export default function Page() {
                       </button>
                     </div>
                   </div>
-                  <div className="mt-3 flex rounded-lg bg-[#f2f4f6] p-1">
-                    {(["first", "second"] as const).map((half) => (
-                      <button
-                        key={half}
-                        type="button"
-                        onClick={() => setAnalyticsHalf(half)}
-                        className={[
-                          "flex-1 rounded-md px-2 py-1.5 text-[10px] font-semibold transition-colors",
-                          analyticsHalf === half
-                            ? "bg-[#fafafc] text-[#006c49] shadow-sm"
-                            : "text-[#77767e] hover:text-[#2d3135]",
-                        ].join(" ")}
-                      >
-                        {half === "first"
-                          ? "January - June"
-                          : "July - December"}
-                      </button>
-                    ))}
-                  </div>
-                  <div className="mt-5 grid grid-cols-6 items-end gap-2">
-                    {analytics.monthlyCompletionCounts.map((month) => (
-                      <div
-                        key={month.key}
-                        className="flex min-w-0 flex-col items-center gap-2"
-                      >
-                        <span className="text-[11px] font-semibold text-[#006c49]">
-                          {month.rate}%
-                        </span>
-                        <div className="relative h-24 min-h-0 w-full overflow-hidden rounded-md bg-[#f2f4f6]">
-                          <div
-                            className="absolute inset-x-0 bottom-0 rounded-md bg-[#006c49] transition-all"
-                            style={{
-                              height: `${Math.min(100, Math.max(0, month.rate))}%`,
-                            }}
-                          />
+                  <div
+                    ref={monthlyCompletionScrollRef}
+                    className="monthly-completion-scroll mt-5 overflow-x-auto"
+                  >
+                    <div className="grid min-w-[720px] grid-cols-12 items-end gap-2">
+                      {analytics.monthlyCompletionCounts.map((month) => (
+                        <div
+                          key={month.key}
+                          data-current-month={
+                            month.key ===
+                            `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, "0")}`
+                          }
+                          className="flex min-w-0 flex-col items-center gap-2"
+                        >
+                          <span className="text-[11px] font-semibold text-[#006c49]">
+                            {month.rate}%
+                          </span>
+                          <div className="relative h-24 min-h-0 w-full overflow-hidden rounded-md bg-[#f2f4f6]">
+                            <div
+                              className="absolute inset-x-0 bottom-0 rounded-md bg-[#006c49] transition-all"
+                              style={{
+                                height: `${Math.min(100, Math.max(0, month.rate))}%`,
+                              }}
+                            />
+                          </div>
+                          <span className="text-[10px] font-medium text-[#77767e]">
+                            {month.label}
+                          </span>
+                          <span className="text-[9px] text-[#77767e]">
+                            {month.completed}/{month.tracked}
+                          </span>
                         </div>
-                        <span className="text-[10px] font-medium text-[#77767e]">
-                          {month.label}
-                        </span>
-                        <span className="text-[9px] text-[#77767e]">
-                          {month.completed}/{month.tracked}
-                        </span>
-                      </div>
-                    ))}
+                      ))}
+                    </div>
                   </div>
                 </section>
 
@@ -3165,14 +3169,26 @@ export default function Page() {
                   onClick={() => setShowDeletedTasks(true)}
                   className="flex items-center justify-between rounded-xl bg-[#fafafc] p-4 text-left shadow-sm transition-colors hover:bg-[#fbfcfd]"
                 >
-                  <span>
-                    <span className="block text-[16px] font-semibold text-[#2d3135]">
-                      Recently deleted
+                  <span className="flex items-center gap-3">
+                    <span
+                      className={[
+                        "flex h-10 w-10 shrink-0 items-center justify-center rounded-xl",
+                        isDarkMode
+                          ? "bg-[#30364f] text-[#6cf8bb]"
+                          : "bg-[#e8f2f0] text-[#006c49]",
+                      ].join(" ")}
+                    >
+                      <Trash2 className="h-5 w-5" />
                     </span>
-                    <span className="mt-1 block text-[11px] text-[#77767e]">
-                      {retainedDeletedList.length} task
-                      {retainedDeletedList.length === 1 ? "" : "s"} · Deleted
-                      for 30 days
+                    <span>
+                      <span className="block text-[16px] font-semibold text-[#2d3135]">
+                        Recently deleted
+                      </span>
+                      <span className="mt-1 block text-[11px] text-[#77767e]">
+                        {retainedDeletedList.length} task
+                        {retainedDeletedList.length === 1 ? "" : "s"} · Deleted
+                        for 30 days
+                      </span>
                     </span>
                   </span>
                   <ChevronRight className="h-5 w-5 text-[#46464d]" />
@@ -3180,7 +3196,14 @@ export default function Page() {
 
                 <section className="monthly-export-card rounded-xl bg-[#f3f5f1] p-4 shadow-sm">
                   <div className="flex items-center gap-3">
-                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#e8f2f0] text-[#006c49]">
+                    <div
+                      className={[
+                        "flex h-10 w-10 shrink-0 items-center justify-center rounded-xl",
+                        isDarkMode
+                          ? "bg-[#30364f] text-[#6cf8bb]"
+                          : "bg-[#e8f2f0] text-[#006c49]",
+                      ].join(" ")}
+                    >
                       <TrendingUp className="h-5 w-5" />
                     </div>
                     <div className="min-w-0 flex-1">
