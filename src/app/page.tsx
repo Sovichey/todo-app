@@ -194,6 +194,10 @@ function currentMonthKey() {
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
 }
 
+function isFutureMonth(monthKey: string) {
+  return monthKey > currentMonthKey();
+}
+
 function normalizeCompletedMonth(value: unknown) {
   const currentMonth = currentMonthKey();
   return value === "2026-10" || typeof value !== "string"
@@ -335,8 +339,6 @@ export default function Page() {
   const [openTaskMenuId, setOpenTaskMenuId] = useState<number | null>(null);
   const [swipingTask, setSwipingTask] = useState<{
     taskId: number;
-    offset: number;
-    width: number;
     isReady: boolean;
   } | null>(null);
   const [celebrationIds, setCelebrationIds] = useState<number[]>([]);
@@ -360,9 +362,6 @@ export default function Page() {
   const [deletedList, setDeletedList] = useState<DeletedTask[]>([]);
   const [isHydrated, setIsHydrated] = useState(false);
   const [isCloudLoaded, setIsCloudLoaded] = useState(!supabase);
-  const [syncStatus, setSyncStatus] = useState<
-    "local" | "loading" | "synced" | "offline" | "error"
-  >(supabase ? "loading" : "local");
   const skipCloudSaveRef = useRef(false);
   const [showDeletedTasks, setShowDeletedTasks] = useState(false);
   const [isDeleteAllConfirmOpen, setIsDeleteAllConfirmOpen] = useState(false);
@@ -620,11 +619,9 @@ export default function Page() {
 
       if (error) {
         console.error("Unable to load TverTask activity from Supabase.", error);
-        setSyncStatus("offline");
       } else if (data?.state) {
         skipCloudSaveRef.current = true;
         applyActivity(data.state as CloudActivity, false);
-        setSyncStatus("synced");
       } else if (localActivity) {
         const { error: migrationError } = await supabase
           .from("app_state")
@@ -643,12 +640,7 @@ export default function Page() {
             "Unable to migrate local TverTask activity to Supabase.",
             migrationError,
           );
-          setSyncStatus("error");
-        } else {
-          setSyncStatus("synced");
         }
-      } else {
-        setSyncStatus("synced");
       }
 
       setIsCloudLoaded(true);
@@ -677,7 +669,6 @@ export default function Page() {
           if (!state || isCancelled) return;
           skipCloudSaveRef.current = true;
           applyActivity(state as CloudActivity, false);
-          setSyncStatus("synced");
         },
       )
       .subscribe();
@@ -728,9 +719,6 @@ export default function Page() {
       .then(({ error }) => {
         if (error) {
           console.error("Unable to save TverTask activity to Supabase.", error);
-          setSyncStatus("error");
-        } else {
-          setSyncStatus("synced");
         }
       });
   }, [
@@ -1160,10 +1148,16 @@ export default function Page() {
   }, [currentTime, taskList]);
   const analytics = useMemo(() => {
     const selectedMonthKey = `${analyticsMonth.getFullYear()}-${String(analyticsMonth.getMonth() + 1).padStart(2, "0")}`;
-    const completedInMonth = completedList.filter(
-      (task) => getCompletedMonthKey(task) === selectedMonthKey,
-    );
+    const completedInMonth = isFutureMonth(selectedMonthKey)
+      ? []
+      : completedList.filter(
+          (task) => getCompletedMonthKey(task) === selectedMonthKey,
+        );
     const getMonthCounts = (monthKey: string) => {
+      if (isFutureMonth(monthKey)) {
+        return { completed: 0, active: 0, tracked: 0, rate: 0 };
+      }
+
       const completed = completedList.filter(
         (task) => getCompletedMonthKey(task) === monthKey,
       ).length;
@@ -1313,9 +1307,9 @@ export default function Page() {
     const daysInMonth = new Date(year, month + 1, 0).getDate();
     const firstDayOffset = (new Date(year, month, 1).getDay() + 6) % 7;
     const monthKey = `${year}-${String(month + 1).padStart(2, "0")}`;
-    const completedTasksThisMonth = completedList.filter((task) => {
-      return getCompletedMonthKey(task) === monthKey;
-    });
+    const completedTasksThisMonth = isFutureMonth(monthKey)
+      ? []
+      : completedList.filter((task) => getCompletedMonthKey(task) === monthKey);
     const completedTasksByDate = completedTasksThisMonth.reduce<
       Record<string, string[]>
     >((tasksByDate, task) => {
@@ -1708,26 +1702,6 @@ export default function Page() {
             <h1 className="text-[18px] font-semibold tracking-[-0.01em] text-[#2d3135]">
               TverTask
             </h1>
-            <span
-              className="text-[10px] font-medium text-[#77767e]"
-              title={
-                syncStatus === "synced"
-                  ? "Synced with Supabase"
-                  : syncStatus === "loading"
-                    ? "Connecting to Supabase"
-                    : syncStatus === "offline"
-                      ? "Supabase is unavailable; changes are saved locally"
-                      : syncStatus === "error"
-                        ? "Supabase sync failed; changes are saved locally"
-                        : "Using local storage"
-              }
-            >
-              {syncStatus === "synced"
-                ? "Synced"
-                : syncStatus === "loading"
-                  ? "Syncing..."
-                  : "Offline"}
-            </span>
           </div>
           <div className="flex items-center gap-2">
             <div ref={notificationRef} className="relative">
@@ -2477,22 +2451,11 @@ export default function Page() {
                 {filteredTasks.map((task) => {
                   const activeSwipe =
                     swipingTask?.taskId === task.id ? swipingTask : null;
-                  const revealProgress = activeSwipe
-                    ? Math.min(
-                        1,
-                        Math.max(
-                          0,
-                          (activeSwipe.offset -
-                            activeSwipe.width * 0.15) /
-                            (activeSwipe.width * 0.35),
-                        ),
-                      )
-                    : 0;
 
                   return (
                   <div
                     key={task.id}
-                    className="relative rounded-xl"
+                    className="task-swipe-container relative rounded-xl"
                     style={{ touchAction: "pan-y" }}
                     onPointerDown={(event) => {
                       if (
@@ -2530,6 +2493,8 @@ export default function Page() {
                         }
                         gesture.isDragging = true;
                         event.currentTarget.setPointerCapture(event.pointerId);
+                        event.currentTarget.dataset.swiping = "true";
+                        setSwipingTask({ taskId: task.id, isReady: false });
                       }
 
                       event.preventDefault();
@@ -2539,17 +2504,44 @@ export default function Page() {
                       );
                       const isReady = -deltaX >= gesture.width / 2;
                       gesture.offset = offset;
-                      setSwipingTask({
-                        taskId: task.id,
-                        offset,
-                        width: gesture.width,
-                        isReady,
-                      });
+                      const progress = Math.min(
+                        1,
+                        Math.max(
+                          0,
+                          (offset - gesture.width * 0.15) /
+                            (gesture.width * 0.35),
+                        ),
+                      );
+                      event.currentTarget.style.setProperty(
+                        "--swipe-offset",
+                        `${-offset}px`,
+                      );
+                      event.currentTarget.style.setProperty(
+                        "--swipe-progress",
+                        String(progress),
+                      );
+                      event.currentTarget.style.setProperty(
+                        "--swipe-icon-size",
+                        `${16 + progress * 40}px`,
+                      );
+                      if (activeSwipe?.isReady !== isReady) {
+                        setSwipingTask({ taskId: task.id, isReady });
+                      }
                     }}
                     onPointerUp={(event) => {
                       const gesture = taskSwipeRef.current;
                       if (gesture?.pointerId === event.pointerId) {
                         taskSwipeRef.current = null;
+                        event.currentTarget.dataset.swiping = "false";
+                        event.currentTarget.style.removeProperty(
+                          "--swipe-offset",
+                        );
+                        event.currentTarget.style.removeProperty(
+                          "--swipe-progress",
+                        );
+                        event.currentTarget.style.removeProperty(
+                          "--swipe-icon-size",
+                        );
                         if (
                           gesture.isDragging &&
                           gesture.offset >= gesture.width / 2
@@ -2562,7 +2554,17 @@ export default function Page() {
                         }
                       }
                     }}
-                    onPointerCancel={() => {
+                    onPointerCancel={(event) => {
+                      event.currentTarget.dataset.swiping = "false";
+                      event.currentTarget.style.removeProperty(
+                        "--swipe-offset",
+                      );
+                      event.currentTarget.style.removeProperty(
+                        "--swipe-progress",
+                      );
+                      event.currentTarget.style.removeProperty(
+                        "--swipe-icon-size",
+                      );
                       taskSwipeRef.current = null;
                       setSwipingTask((current) =>
                         current?.taskId === task.id ? null : current,
@@ -2576,10 +2578,8 @@ export default function Page() {
                         isDarkMode ? "text-[#6cf8bb]" : "text-[#006c49]",
                       ].join(" ")}
                       style={{
-                        opacity: revealProgress,
-                        transition: activeSwipe
-                          ? "opacity 100ms linear"
-                          : "opacity 180ms ease-out",
+                        opacity: "var(--swipe-progress, 0)",
+                        transition: "opacity 180ms ease-out",
                       }}
                     >
                       <span
@@ -2597,18 +2597,17 @@ export default function Page() {
                               : "border-[#006c49] bg-transparent text-[#006c49]",
                         ].join(" ")}
                         style={{
-                          width: `${16 + revealProgress * 40}px`,
-                          height: `${16 + revealProgress * 40}px`,
-                          transition: activeSwipe
-                            ? "width 70ms linear, height 70ms linear"
-                            : "width 180ms ease-out, height 180ms ease-out",
+                          width: "var(--swipe-icon-size, 16px)",
+                          height: "var(--swipe-icon-size, 16px)",
+                          transition: "width 180ms ease-out, height 180ms ease-out",
                         }}
                       >
                         <Check
                           className="h-6 w-6 transition-transform duration-100 ease-out"
                           strokeWidth={2.5}
                           style={{
-                            transform: `scale(${0.4 + revealProgress * 0.6})`,
+                            transform:
+                              "scale(calc(0.4 + var(--swipe-progress, 0) * 0.6))",
                           }}
                         />
                       </span>
@@ -2618,21 +2617,18 @@ export default function Page() {
                           activeSwipe?.isReady ? "font-bold" : "",
                         ].join(" ")}
                         style={{
-                          opacity: activeSwipe?.isReady ? 1 : revealProgress,
+                          opacity: activeSwipe?.isReady
+                            ? 1
+                            : "var(--swipe-progress, 0)",
                         }}
                       >
                         {activeSwipe?.isReady ? "Release" : "Done"}
                       </span>
                     </div>
                     <div
-                      className="relative rounded-xl p-4 shadow-sm transition-shadow hover:shadow-md"
+                      className="task-swipe-card relative rounded-xl p-4 shadow-sm hover:shadow-md"
                       style={{
                         background: `linear-gradient(to right, ${task.priority === "High" ? (isDarkMode ? "#ff6b6b" : "#ba1a1a") : isDarkMode ? "#6cf8bb" : "#006c49"} 0 6px, ${isDarkMode ? "#1e2238" : "#f3f5f1"} 6px 100%)`,
-                        transform: `translateX(-${swipingTask?.taskId === task.id ? swipingTask.offset : 0}px)`,
-                        transition:
-                          swipingTask?.taskId === task.id
-                            ? "transform 70ms linear"
-                            : "transform 260ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 180ms ease",
                       }}
                     >
                     <div className="flex items-start gap-3">

@@ -248,6 +248,17 @@ input {
   cursor: grabbing;
 }
 
+.task-swipe-card {
+  transform: translateX(var(--swipe-offset, 0px));
+  transition:
+    transform 260ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 180ms ease;
+}
+
+.task-swipe-container[data-swiping="true"] .task-swipe-card {
+  transition: none;
+}
+
 .app-dark {
   color-scheme: dark;
   --category-chart-gap: #1e2238;
