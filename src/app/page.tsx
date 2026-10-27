@@ -2981,13 +2981,6 @@ export default function Page() {
                 >
                   <div
                     className={[
-                      "pointer-events-none absolute bottom-0 right-0 h-28 w-28 rounded-full bg-[#6ffbbe] blur-2xl",
-                      isDarkMode ? "opacity-10" : "opacity-20",
-                    ].join(" ")}
-                    aria-hidden="true"
-                  />
-                  <div
-                    className={[
                       "pointer-events-none absolute bottom-3 right-4",
                       isDarkMode ? "text-[#c0c1ff]/10" : "text-[#006837]/5",
                     ].join(" ")}
