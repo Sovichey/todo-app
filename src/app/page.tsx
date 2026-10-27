@@ -52,11 +52,11 @@ type Priority = "High" | "Medium" | "Low";
 type Category =
   | "Work"
   | "Personal"
+  | "School"
   | "People"
   | "Strategy"
   | "Audit"
-  | "Maintenance"
-  | "School";
+  | "Maintenance";
 
 type Task = {
   id: number;
@@ -102,21 +102,21 @@ const filters = [
   "All",
   "Work",
   "Personal",
+  "School",
   "People",
   "Strategy",
   "Audit",
   "Maintenance",
-  "School",
 ] as const;
 const doneFilters = [
   "All",
   "Work",
   "Personal",
+  "School",
   "People",
   "Strategy",
   "Audit",
   "Maintenance",
-  "School",
 ] as const;
 const lightCategoryChartColors: Record<Category, string> = {
   Work: "#005a9c",
@@ -221,6 +221,13 @@ function getTaskSectionLabel(
   if (taskDayKey === getLocalDateKey(tomorrow)) return "Tomorrow";
 
   return "Upcoming";
+}
+
+function getTaskPrioritySortOrder(task: Pick<Task, "priority" | "urgent">) {
+  if (task.priority === "High" || task.urgent) return 0;
+  if (task.priority === "Medium") return 1;
+  if (task.priority === "Low") return 2;
+  return 3;
 }
 
 function normalizePriority(value: unknown): Priority | undefined {
@@ -875,22 +882,37 @@ export default function Page() {
       })
       .sort((firstTask, secondTask) => {
         const firstDeadline = firstTask.date
-          ? (getDeadlineDate(
+          ? getDeadlineDate(
               firstTask.date,
               firstTask.deadlineTime,
-            )?.getTime() ?? null)
+            )
           : null;
         const secondDeadline = secondTask.date
-          ? (getDeadlineDate(
+          ? getDeadlineDate(
               secondTask.date,
               secondTask.deadlineTime,
-            )?.getTime() ?? null)
+            )
           : null;
 
         if (firstDeadline === null && secondDeadline === null) return 0;
         if (firstDeadline === null) return 1;
         if (secondDeadline === null) return -1;
-        return firstDeadline - secondDeadline;
+
+        const firstDay = getDeadlineDate(firstTask.date, "12:00");
+        const secondDay = getDeadlineDate(secondTask.date, "12:00");
+        if (firstDay && secondDay) {
+          const dayDifference = getLocalDateKey(firstDay).localeCompare(
+            getLocalDateKey(secondDay),
+          );
+          if (dayDifference !== 0) return dayDifference;
+        }
+
+        const priorityDifference =
+          getTaskPrioritySortOrder(firstTask) -
+          getTaskPrioritySortOrder(secondTask);
+        if (priorityDifference !== 0) return priorityDifference;
+
+        return firstDeadline.getTime() - secondDeadline.getTime();
       });
   }, [activeFilter, newTaskSearch, taskList]);
 
@@ -2263,11 +2285,11 @@ export default function Page() {
                             <option value="none">No type</option>
                             <option value="Work">Work</option>
                             <option value="Personal">Personal</option>
+                            <option value="School">School</option>
                             <option value="People">People</option>
                             <option value="Strategy">Strategy</option>
                             <option value="Audit">Audit</option>
                             <option value="Maintenance">Maintenance</option>
-                            <option value="School">School</option>
                           </select>
                         </div>
                         <div>
@@ -2959,9 +2981,10 @@ export default function Page() {
                 >
                   <div
                     className={[
-                      "absolute -bottom-8 -right-8 h-36 w-36 rounded-full bg-[#6ffbbe] blur-2xl",
+                      "pointer-events-none absolute bottom-0 right-0 h-28 w-28 rounded-full bg-[#6ffbbe] blur-2xl",
                       isDarkMode ? "opacity-10" : "opacity-20",
                     ].join(" ")}
+                    aria-hidden="true"
                   />
                   <div
                     className={[
