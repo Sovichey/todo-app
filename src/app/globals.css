@@ -2,8 +2,13 @@
 @import "tailwindcss";
 
 :root {
-  --background: #eef1ee;
-  --foreground: #2d3135;
+  --background: #f8fafc;
+  --foreground: #0f172a;
+  --surface: #ffffff;
+  --primary-green: #006837;
+  --primary-green-subtle: #e6f4ed;
+  --text-main: #0f172a;
+  --text-muted: #64748b;
 }
 
 html {
@@ -274,35 +279,75 @@ input {
 }
 
 .app-light {
-  --category-chart-gap: #f3f5f1;
+  --background: #f8fafc;
+  --foreground: #0f172a;
+  --surface: #ffffff;
+  --primary-green: #006837;
+  --primary-green-subtle: #e6f4ed;
+  --text-main: #0f172a;
+  --text-muted: #64748b;
+  --category-chart-gap: #ffffff;
 }
 
 .app-light [class~="bg-[#eff2f5]"] {
-  background-color: #eef1ee;
+  background-color: var(--background);
 }
 
 .app-light [class~="bg-[#fafafc]"],
 .app-light [class*="bg-[#fafafc]/"] {
-  background-color: #f3f5f1;
+  background-color: var(--surface);
 }
 
 .app-light [class~="bg-[#f2f4f6]"] {
-  background-color: #e9ede9;
+  background-color: var(--background);
 }
 
 .app-light [class*="hover:bg-[#f2f4f6]"]:hover,
 .app-light [class*="hover:bg-[#eceef0]"]:hover,
 .app-light [class*="hover:bg-[#e6e8ea]"]:hover,
 .app-light [class*="hover:bg-[#fbfcfd]"]:hover {
-  background-color: #e6ebe6;
+  background-color: var(--primary-green-subtle);
 }
 
 .app-light [class*="hover:bg-[#6cf8bb]"]:hover {
-  background-color: #e0eee6;
+  background-color: var(--primary-green-subtle);
 }
 
 .app-light header[class*="bg-[#eff2f5]"] {
-  background-color: rgb(238 241 238 / 80%);
+  background-color: rgb(248 250 252 / 80%);
+}
+
+.app-light [class*="text-[#2d3135]"],
+.app-light [class*="text-[#46464d]"] {
+  color: var(--text-main);
+}
+
+.app-light [class*="text-[#77767e]"],
+.app-light [class*="text-[#595d76]"] {
+  color: var(--text-muted);
+}
+
+.app-light [class*="text-[#006c49]"],
+.app-light [class*="text-[#00A859]"] {
+  color: var(--primary-green);
+}
+
+.app-light [class*="bg-[#006c49]"],
+.app-light [class*="bg-[#00A859]"] {
+  background-color: var(--primary-green);
+}
+
+.app-light [class*="bg-[#d8fbe9]"],
+.app-light [class*="bg-[#b8efd5]"],
+.app-light [class*="bg-[#e6f4ed]"],
+.app-light [class*="bg-[#e0eee6]"],
+.app-light [class*="bg-[#dcebe2]"],
+.app-light [class*="bg-[#e8f2f0]"] {
+  background-color: var(--primary-green-subtle);
+}
+
+.app-light [class*="border-[#006c49]"] {
+  border-color: var(--primary-green);
 }
 
 .app-dark .bg-white {

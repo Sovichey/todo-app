@@ -24,6 +24,7 @@ import {
   MoreVertical,
   Moon,
   Pencil,
+  School,
   Search,
   Sparkles,
   Sun,
@@ -36,18 +37,26 @@ import {
 } from "lucide-react";
 import Image from "next/image";
 import { jsPDF } from "jspdf";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  Fragment,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { getSupabaseBrowserClient } from "@/lib/supabase";
 import type { User } from "@supabase/supabase-js";
 
-type Priority = "High" | "Low";
+type Priority = "High" | "Medium" | "Low";
 type Category =
   | "Work"
   | "Personal"
   | "People"
   | "Strategy"
   | "Audit"
-  | "Maintenance";
+  | "Maintenance"
+  | "School";
 
 type Task = {
   id: number;
@@ -97,6 +106,7 @@ const filters = [
   "Strategy",
   "Audit",
   "Maintenance",
+  "School",
 ] as const;
 const doneFilters = [
   "All",
@@ -106,6 +116,7 @@ const doneFilters = [
   "Strategy",
   "Audit",
   "Maintenance",
+  "School",
 ] as const;
 const lightCategoryChartColors: Record<Category, string> = {
   Work: "#005a9c",
@@ -114,6 +125,7 @@ const lightCategoryChartColors: Record<Category, string> = {
   Strategy: "#b64d00",
   Audit: "#007f73",
   Maintenance: "#587f00",
+  School: "#6b5b95",
 };
 const darkCategoryChartColors: Record<Category, string> = {
   Work: "#62b6ff",
@@ -122,6 +134,7 @@ const darkCategoryChartColors: Record<Category, string> = {
   Strategy: "#ff9b54",
   Audit: "#2dd4bf",
   Maintenance: "#c1f266",
+  School: "#b8a4ff",
 };
 const STORAGE_KEY = "focuspulse-activity";
 const supabase = getSupabaseBrowserClient();
@@ -183,8 +196,36 @@ function getDeadlineDate(dateValue: string, timeValue?: string) {
   return deadline;
 }
 
+function getTaskSectionLabel(
+  task: Pick<Task, "date" | "deadlineTime">,
+  currentTime: Date,
+) {
+  if (!task.date) return "Tomorrow";
+
+  const taskDay = getDeadlineDate(task.date, "12:00");
+  if (!taskDay) return "Tomorrow";
+
+  const todayKey = getLocalDateKey(currentTime);
+  const taskDayKey = getLocalDateKey(taskDay);
+
+  if (taskDayKey < todayKey) return "Overdue";
+
+  const deadline = getDeadlineDate(task.date, task.deadlineTime);
+  if (deadline && deadline.getTime() < currentTime.getTime()) {
+    return "Overdue";
+  }
+  if (taskDayKey === todayKey) return "Today";
+
+  const tomorrow = new Date(currentTime);
+  tomorrow.setDate(tomorrow.getDate() + 1);
+  if (taskDayKey === getLocalDateKey(tomorrow)) return "Tomorrow";
+
+  return "Upcoming";
+}
+
 function normalizePriority(value: unknown): Priority | undefined {
   if (value === "High" || value === "P2") return "High";
+  if (value === "Medium") return "Medium";
   if (value === "Low" || value === "P3") return "Low";
   return undefined;
 }
@@ -334,6 +375,7 @@ export default function Page() {
   const [activeTab, setActiveTab] = useState<"new-task" | "done" | "analytics">(
     "new-task",
   );
+  const [isOverdueExpanded, setIsOverdueExpanded] = useState(false);
   const [isAddFormOpen, setIsAddFormOpen] = useState(false);
   const [openTaskMenuId, setOpenTaskMenuId] = useState<number | null>(null);
   const [swipingTask, setSwipingTask] = useState<{
@@ -345,8 +387,10 @@ export default function Page() {
   const [quickInput, setQuickInput] = useState("");
   const [newTaskDeadline, setNewTaskDeadline] = useState("");
   const [newTaskDeadlineTime, setNewTaskDeadlineTime] = useState("");
-  const [newTaskType, setNewTaskType] = useState<Category | "">("");
-  const [newTaskPriority, setNewTaskPriority] = useState<Priority | "">("");
+  const [newTaskType, setNewTaskType] = useState<Category | "" | "none">("");
+  const [newTaskPriority, setNewTaskPriority] = useState<
+    Priority | "" | "none"
+  >("");
   const [activeFilter, setActiveFilter] =
     useState<(typeof filters)[number]>("All");
   const [doneFilter, setDoneFilter] =
@@ -850,6 +894,14 @@ export default function Page() {
       });
   }, [activeFilter, newTaskSearch, taskList]);
 
+  const taskSectionCounts = useMemo(() => {
+    return filteredTasks.reduce<Record<string, number>>((counts, task) => {
+      const sectionLabel = getTaskSectionLabel(task, currentTime);
+      counts[sectionLabel] = (counts[sectionLabel] ?? 0) + 1;
+      return counts;
+    }, {});
+  }, [currentTime, filteredTasks]);
+
   const groupedCompleted = useMemo(() => {
     const groups = new Map<string, CompletedTask[]>();
 
@@ -1069,8 +1121,8 @@ export default function Page() {
     setQuickInput(task.title);
     setNewTaskDeadline(task.date);
     setNewTaskDeadlineTime(task.deadlineTime ?? "");
-    setNewTaskType(task.category ?? "");
-    setNewTaskPriority(task.priority ?? "");
+    setNewTaskType(task.category ?? "none");
+    setNewTaskPriority(task.priority ?? "none");
     setOpenTaskMenuId(null);
     setIsAddFormOpen(true);
   };
@@ -1084,8 +1136,14 @@ export default function Page() {
     const newTask: Task = {
       id: editingTaskId ?? Date.now(),
       title: quickInput.trim(),
-      category: newTaskType || undefined,
-      priority: newTaskPriority || undefined,
+      category:
+        newTaskType !== "" && newTaskType !== "none"
+          ? newTaskType
+          : undefined,
+      priority:
+        newTaskPriority !== "" && newTaskPriority !== "none"
+          ? newTaskPriority
+          : undefined,
       date: deadline,
       createdMonth:
         editingTaskId === null
@@ -2195,17 +2253,21 @@ export default function Page() {
                             value={newTaskType}
                             onChange={(event) =>
                               setNewTaskType(
-                                event.target.value as Category | "",
+                                event.target.value as Category | "none" | "",
                               )
                             }
                           >
-                            <option value="">Choose type</option>
+                            <option value="" disabled hidden>
+                              Choose type
+                            </option>
+                            <option value="none">No type</option>
                             <option value="Work">Work</option>
                             <option value="Personal">Personal</option>
                             <option value="People">People</option>
                             <option value="Strategy">Strategy</option>
                             <option value="Audit">Audit</option>
                             <option value="Maintenance">Maintenance</option>
+                            <option value="School">School</option>
                           </select>
                         </div>
                         <div>
@@ -2224,12 +2286,16 @@ export default function Page() {
                             value={newTaskPriority}
                             onChange={(event) =>
                               setNewTaskPriority(
-                                event.target.value as Priority | "",
+                                event.target.value as Priority | "none" | "",
                               )
                             }
                           >
-                            <option value="">Choose priority</option>
+                            <option value="" disabled hidden>
+                              Choose priority
+                            </option>
+                            <option value="none">No priority</option>
                             <option value="High">High</option>
+                            <option value="Medium">Medium</option>
                             <option value="Low">Low</option>
                           </select>
                         </div>
@@ -2405,7 +2471,7 @@ export default function Page() {
                             <span>{day.day}</span>
                             {day.taskCount > 0 && (
                               <span
-                                className="mt-0.5 flex max-w-8 flex-wrap justify-center gap-0.5"
+                                className="-translate-y-1 mt-0.5 flex max-w-8 flex-wrap justify-center gap-0.5"
                                 aria-label={`${day.taskCount} tasks`}
                               >
                                 {Array.from(
@@ -2462,16 +2528,110 @@ export default function Page() {
               </div>
             ) : activeTab !== "analytics" ? (
               <div className="flex flex-col gap-3">
-                {filteredTasks.map((task) => {
+                {filteredTasks.map((task, index) => {
                   const activeSwipe =
                     swipingTask?.taskId === task.id ? swipingTask : null;
+                  const sectionLabel = getTaskSectionLabel(task, currentTime);
+                  const priorityColor =
+                    !task.priority
+                      ? isDarkMode
+                        ? "#94A3B8"
+                        : "#334155"
+                      : task.priority === "High" || task.urgent
+                      ? isDarkMode
+                        ? "#FCA5A5"
+                        : "#B91C1C"
+                      : task.priority === "Medium"
+                        ? isDarkMode
+                          ? "#FCD34D"
+                          : "#B45309"
+                        : task.priority === "Low"
+                          ? isDarkMode
+                            ? "#CBD5E1"
+                            : "#475569"
+                          : "#CBD5E1";
+                  const previousTask = filteredTasks[index - 1];
+                  const startsSection =
+                    !previousTask ||
+                    getTaskSectionLabel(previousTask, currentTime) !==
+                      sectionLabel;
 
                   return (
-                  <div
-                    key={task.id}
-                    className="task-swipe-container relative rounded-xl"
-                    style={{ touchAction: "pan-y" }}
-                    onPointerDown={(event) => {
+                  <Fragment key={task.id}>
+                    {startsSection && (
+                      sectionLabel === "Overdue" ? (
+                        <button
+                          type="button"
+                          aria-expanded={isOverdueExpanded}
+                          aria-label={`${isOverdueExpanded ? "Collapse" : "Expand"} overdue tasks, ${taskSectionCounts[sectionLabel]} ${taskSectionCounts[sectionLabel] === 1 ? "task" : "tasks"}`}
+                          onClick={() =>
+                            setIsOverdueExpanded((expanded) => !expanded)
+                          }
+                          className={[
+                            "flex w-full items-center justify-between rounded-xl px-4 py-3 text-left",
+                            isDarkMode
+                              ? "bg-[#1e2238] text-white"
+                              : "bg-[#ffffff] text-[#0F172A]",
+                          ].join(" ")}
+                        >
+                          <span className="flex items-center gap-1.5">
+                            <ChevronRight
+                              className={[
+                                "h-4 w-4 transition-transform",
+                                isOverdueExpanded ? "rotate-90" : "",
+                              ].join(" ")}
+                            />
+                            <span className="text-[15px] font-semibold">
+                              {sectionLabel}
+                            </span>
+                          </span>
+                          <span
+                            className={[
+                              "text-[11px] font-medium",
+                              isDarkMode
+                                ? "text-[#F87171]"
+                                : "text-[#B91C1C]",
+                            ].join(" ")}
+                          >
+                            {taskSectionCounts[sectionLabel]}{" "}
+                            {taskSectionCounts[sectionLabel] === 1
+                              ? "task"
+                              : "tasks"}
+                          </span>
+                        </button>
+                      ) : (
+                        <h2
+                          className={[
+                            "flex w-full items-center justify-between text-[15px] font-semibold",
+                            isDarkMode ? "text-white" : "text-[#2d3135]",
+                          ].join(" ")}
+                        >
+                          <span>{sectionLabel}</span>
+                          <span
+                            className={[
+                              "text-[11px] font-medium",
+                              isDarkMode
+                                ? "text-[#c2c5e2]"
+                                : "text-[#77767e]",
+                            ].join(" ")}
+                          >
+                            {taskSectionCounts[sectionLabel]}{" "}
+                            {taskSectionCounts[sectionLabel] === 1
+                              ? "task"
+                              : "tasks"}
+                          </span>
+                        </h2>
+                      )
+                    )}
+                    <div
+                      className={[
+                        "task-swipe-container relative rounded-xl",
+                        sectionLabel === "Overdue" && !isOverdueExpanded
+                          ? "hidden"
+                          : "",
+                      ].join(" ")}
+                      style={{ touchAction: "pan-y" }}
+                      onPointerDown={(event) => {
                       if (
                         event.target instanceof Element &&
                         event.target.closest(
@@ -2584,7 +2744,7 @@ export default function Page() {
                         current?.taskId === task.id ? null : current,
                       );
                     }}
-                  >
+                    >
                     <div
                       aria-hidden="true"
                       className={[
@@ -2642,7 +2802,7 @@ export default function Page() {
                     <div
                       className="task-swipe-card relative rounded-xl p-4 shadow-sm hover:shadow-md"
                       style={{
-                        background: `linear-gradient(to right, ${task.priority === "High" ? (isDarkMode ? "#ff6b6b" : "#ba1a1a") : isDarkMode ? "#6cf8bb" : "#006c49"} 0 6px, ${isDarkMode ? "#1e2238" : "#f3f5f1"} 6px 100%)`,
+                        background: `linear-gradient(to right, ${sectionLabel === "Overdue" || task.priority === "High" || task.urgent ? "#EF4444" : isDarkMode ? "#6cf8bb" : "#006837"} 0 6px, ${isDarkMode ? "#1e2238" : "#ffffff"} 6px 100%)`,
                       }}
                     >
                     <div className="flex items-start gap-3">
@@ -2716,22 +2876,36 @@ export default function Page() {
                     </div>
                     <div className="mt-3 flex flex-wrap items-center justify-between gap-2 pl-9">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="inline-flex items-center gap-1 rounded-full bg-[#eceef0] px-2 py-1 text-[10px] font-semibold text-[#46464d]">
-                          <span
-                            className={[
-                              "h-1.5 w-1.5 rounded-full",
-                              task.priority === "High"
-                                ? "bg-[#ba1a1a]"
-                                : "bg-[#006c49]",
-                            ].join(" ")}
-                          />
+                        <span
+                          className="inline-flex items-center gap-1 rounded-full px-2 py-1 text-[10px] font-semibold"
+                          style={{
+                            backgroundColor: task.priority
+                              ? isDarkMode
+                                ? "#30364f"
+                                : "#f1f5f9"
+                              : isDarkMode
+                                ? "#334155"
+                                : "#E2E8F0",
+                            color: priorityColor,
+                          }}
+                        >
+                          {task.priority && (
+                            <span
+                              className="h-1.5 w-1.5 rounded-full"
+                              style={{
+                                backgroundColor: priorityColor,
+                              }}
+                            />
+                          )}
                           {task.priority
                             ? `${task.priority} Priority`
                             : "No priority"}
                         </span>
                         {task.category && (
                           <span className="inline-flex items-center gap-1 rounded-full bg-[#f2f4f6] px-2 py-1 text-[10px] font-medium text-[#46464d]">
-                            {task.category === "Work" ? (
+                            {task.category === "School" ? (
+                              <School className="h-[13px] w-[13px] text-[#006c49]" />
+                            ) : task.category === "Work" ? (
                               <BriefcaseBusiness className="h-[13px] w-[13px] text-[#006c49]" />
                             ) : task.category === "Personal" ? (
                               <Heart className="h-[13px] w-[13px] text-[#006c49]" />
@@ -2742,7 +2916,19 @@ export default function Page() {
                           </span>
                         )}
                       </div>
-                      <div className="ml-auto flex items-center gap-3 text-[11px] font-semibold text-[#ba1a1a]">
+                      <div
+                        className="ml-auto flex items-center gap-3 text-[11px] font-semibold"
+                        style={{
+                          color:
+                            sectionLabel === "Overdue"
+                              ? isDarkMode
+                                ? "#F87171"
+                                : "#B91C1C"
+                              : isDarkMode
+                                ? "#94A3B8"
+                                : "#64748B",
+                        }}
+                      >
                         <span className="flex items-center gap-1">
                           <CalendarDays className="h-[14px] w-[14px]" />
                           {formatDeadline(task.date)}
@@ -2756,7 +2942,8 @@ export default function Page() {
                       </div>
                     </div>
                     </div>
-                  </div>
+                    </div>
+                  </Fragment>
                   );
                 })}
               </div>
@@ -2778,11 +2965,12 @@ export default function Page() {
                   />
                   <div
                     className={[
-                      "absolute right-4 top-2",
-                      isDarkMode ? "text-[#c0c1ff]/20" : "text-[#006c49]/15",
+                      "pointer-events-none absolute bottom-3 right-4",
+                      isDarkMode ? "text-[#c0c1ff]/10" : "text-[#006837]/5",
                     ].join(" ")}
+                    aria-hidden="true"
                   >
-                    <Sparkles className="h-[76px] w-[76px]" />
+                    <Sparkles className="h-16 w-16" />
                   </div>
                   <div className="relative z-10">
                     <div className="flex items-center justify-between">
@@ -2811,7 +2999,7 @@ export default function Page() {
                     </h2>
                     <p
                       className={[
-                        "mt-1 max-w-[300px] text-[13px]",
+                        "mt-1 max-w-[240px] text-[13px]",
                         isDarkMode ? "text-[#dee1ff]" : "text-[#365b4a]",
                       ].join(" ")}
                     >
@@ -3194,7 +3382,7 @@ export default function Page() {
                   <ChevronRight className="h-5 w-5 text-[#46464d]" />
                 </button>
 
-                <section className="monthly-export-card rounded-xl bg-[#f3f5f1] p-4 shadow-sm">
+                <section className="monthly-export-card rounded-xl bg-white p-4 shadow-sm">
                   <div className="flex items-center gap-3">
                     <div
                       className={[
@@ -3255,11 +3443,12 @@ export default function Page() {
               />
               <div
                 className={[
-                  "absolute right-4 top-2",
-                  isDarkMode ? "text-[#c0c1ff]/20" : "text-[#006c49]/15",
+                  "pointer-events-none absolute right-4 top-2",
+                  isDarkMode ? "text-[#c0c1ff]/10" : "text-[#006837]/5",
                 ].join(" ")}
+                aria-hidden="true"
               >
-                <Sparkles className="h-[76px] w-[76px]" />
+                <Sparkles className="h-16 w-16" />
               </div>
               <div className="relative z-10 flex flex-col gap-3">
                 <div className="flex items-center justify-between gap-2">
@@ -3580,8 +3769,8 @@ export default function Page() {
                   "flex h-full w-full flex-col items-center justify-center rounded-full transition-colors",
                   activeTab === "new-task"
                     ? isDarkMode
-                      ? "font-semibold text-[#6cf8bb]"
-                      : "font-semibold text-[#006c49]"
+                      ? "bg-[#285747] font-semibold text-[#6cf8bb]"
+                      : "bg-[#e6f4ed] font-semibold text-[#006c49]"
                     : "",
                 ].join(" ")}
               >
@@ -3589,7 +3778,7 @@ export default function Page() {
                   <CheckCircle2 className="h-[22px] w-[22px]" />
                 </span>
                 <span className="mt-0.5 text-[11px] font-medium leading-3">
-                  New Task
+                  Tasks
                 </span>
               </span>
             </button>
@@ -3608,8 +3797,8 @@ export default function Page() {
                   "flex h-full w-full flex-col items-center justify-center rounded-full transition-colors",
                   activeTab === "done"
                     ? isDarkMode
-                      ? "font-semibold text-[#6cf8bb]"
-                      : "font-semibold text-[#006c49]"
+                      ? "bg-[#285747] font-semibold text-[#6cf8bb]"
+                      : "bg-[#e6f4ed] font-semibold text-[#006c49]"
                     : "",
                 ].join(" ")}
               >
@@ -3636,8 +3825,8 @@ export default function Page() {
                   "flex h-full w-full flex-col items-center justify-center rounded-full transition-colors",
                   activeTab === "analytics"
                     ? isDarkMode
-                      ? "font-semibold text-[#6cf8bb]"
-                      : "font-semibold text-[#006c49]"
+                      ? "bg-[#285747] font-semibold text-[#6cf8bb]"
+                      : "bg-[#e6f4ed] font-semibold text-[#006c49]"
                     : "",
                 ].join(" ")}
               >
