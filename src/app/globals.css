@@ -566,6 +566,10 @@ input {
   color: #cbd3ed;
 }
 
+.app-dark .recently-deleted-count {
+  color: #cbd3ed;
+}
+
 .app-dark .recently-deleted-back {
   color: #cbd3ed;
 }
@@ -593,7 +597,7 @@ input {
   background-color: #282e47;
 }
 
-.app-dark .recently-deleted-expiry {
+.app-dark .recently-deleted-expiry-warning {
   color: #ff8585;
 }
 

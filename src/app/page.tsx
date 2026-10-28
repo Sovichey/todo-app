@@ -1944,20 +1944,22 @@ export default function Page() {
                   Back to {activeTab === "analytics" ? "Analytics" : "Done"}
                 </button>
                 <div className="recently-deleted-card rounded-xl bg-[#fafafc] p-4 shadow-sm">
-                  <div className="flex items-center justify-between">
-                    <div className="min-w-0">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0 flex-1">
                       <h2 className="recently-deleted-title text-[18px] font-semibold text-[#2d3135]">
                         Recently deleted
                       </h2>
-                      <p className="recently-deleted-description mt-1 max-w-[180px] text-[11px] leading-relaxed text-[#77767e]">
-                        Tasks are permanently deleted after 30 days.
+                      <p className="recently-deleted-count mt-1 text-[11px] font-medium text-[#46464d]">
+                        {retainedDeletedList.length}{" "}
+                        {retainedDeletedList.length === 1 ? "task" : "tasks"} -
+                        {" "}Tasks are permanently deleted after 30 days.
                       </p>
                     </div>
                     <button
                       type="button"
                       onClick={toggleAllDeletedTasks}
                       disabled={retainedDeletedList.length === 0}
-                      className="recently-deleted-select-all inline-flex shrink-0 items-center gap-1 rounded-md border border-[#d8dce0] px-2 py-1.5 text-[10px] font-semibold text-[#46464d] hover:bg-[#f2f4f6] disabled:cursor-not-allowed disabled:opacity-40"
+                      className="recently-deleted-select-all mt-0.5 inline-flex shrink-0 items-center gap-1 rounded-md border border-[#d8dce0] px-2 py-1.5 text-[10px] font-semibold text-[#46464d] hover:bg-[#f2f4f6] disabled:cursor-not-allowed disabled:opacity-40"
                     >
                       {allDeletedSelected ? "Unselect all" : "Select all"}
                     </button>
@@ -1994,7 +1996,9 @@ export default function Page() {
                               className={[
                                 "flex h-5 w-5 shrink-0 items-center justify-center rounded-full border transition-colors",
                                 selectedDeletedIds.includes(task.id)
-                                  ? "border-[#006c49] bg-[#006c49] text-white"
+                                  ? isDarkMode
+                                    ? "border-[#6cf8bb] bg-[#6cf8bb] text-[#1e2238]"
+                                    : "border-[#006c49] bg-[#006c49] text-white"
                                   : "border-[#c7cbd0] bg-[#fafafc] text-transparent hover:border-[#006c49] hover:bg-[#6cf8bb]/30",
                               ].join(" ")}
                             >
@@ -2004,7 +2008,14 @@ export default function Page() {
                               <p className="recently-deleted-task-title break-words text-[12px] font-semibold leading-snug text-[#2d3135]">
                                 {task.title}
                               </p>
-                              <p className="recently-deleted-expiry mt-1 text-[9px] text-[#ba1a1a]">
+                              <p
+                                className={[
+                                  "mt-1 text-[9px]",
+                                  daysLeft <= 7
+                                    ? "recently-deleted-expiry-warning text-[#ba1a1a]"
+                                    : "text-[#77767e]",
+                                ].join(" ")}
+                              >
                                 Permanently deleted in {daysLeft} day
                                 {daysLeft === 1 ? "" : "s"}
                               </p>
@@ -2154,8 +2165,8 @@ export default function Page() {
                     id="task-counter"
                     className="truncate text-[17px] font-bold tracking-[-0.02em] text-[#2d3135]"
                   >
-                    {remaining} {remaining === 1 ? "task" : "tasks"} remaining
-                    today
+                    {remaining}{" "}
+                    {remaining === 1 ? "active task" : "active tasks"}
                   </div>
                   <div
                     className={[
@@ -2979,17 +2990,8 @@ export default function Page() {
                       : "bg-[#dcebe2] text-[#18352b]",
                   ].join(" ")}
                 >
-                  <div
-                    className={[
-                      "pointer-events-none absolute bottom-3 right-4",
-                      isDarkMode ? "text-[#c0c1ff]/10" : "text-[#006837]/5",
-                    ].join(" ")}
-                    aria-hidden="true"
-                  >
-                    <Sparkles className="h-16 w-16" />
-                  </div>
-                  <div className="relative z-10">
-                    <div className="flex items-center justify-between">
+                  <div className="relative z-10 flex items-center justify-between gap-5">
+                    <div className="min-w-0 flex-1">
                       <span
                         className={[
                           "inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[10px] font-semibold",
@@ -3001,27 +3003,87 @@ export default function Page() {
                         <BarChart3 className="h-[14px] w-[14px]" />
                         Weekly overview
                       </span>
-                      <span
+                      <h2 className="mt-4 text-[28px] font-semibold tracking-[-0.03em]">
+                        Activity Insights
+                      </h2>
+                      <p
                         className={[
-                          "text-[11px]",
-                          isDarkMode ? "text-[#c2c5e2]" : "text-[#46685a]",
+                          "mt-1 max-w-[260px] text-[13px]",
+                          isDarkMode ? "text-[#dee1ff]" : "text-[#365b4a]",
                         ].join(" ")}
                       >
-                        Live data
-                      </span>
+                        A clear view of your progress across active and
+                        completed tasks.
+                      </p>
                     </div>
-                    <h2 className="mt-4 text-[28px] font-semibold tracking-[-0.03em]">
-                      Your momentum
-                    </h2>
-                    <p
+                    <div
                       className={[
-                        "mt-1 max-w-[240px] text-[13px]",
-                        isDarkMode ? "text-[#dee1ff]" : "text-[#365b4a]",
+                        "hidden w-40 shrink-0 flex-col items-end gap-1.5 rounded-2xl p-2.5 sm:flex",
+                        isDarkMode ? "bg-white/[0.06]" : "bg-white/55",
                       ].join(" ")}
                     >
-                      A clear view of your progress across active and completed
-                      tasks.
-                    </p>
+                      <span
+                        className={[
+                          "inline-flex items-center gap-1.5 rounded-full px-2 py-1 text-[9px] font-semibold tracking-[0.04em]",
+                          isDarkMode
+                            ? "bg-[#6cf8bb]/10 text-[#9bf6ce]"
+                            : "bg-white/70 text-[#005236]",
+                        ].join(" ")}
+                      >
+                        <span className="h-1.5 w-1.5 rounded-full bg-current" />
+                        Live data
+                      </span>
+                      <svg
+                        aria-hidden="true"
+                        className={[
+                          "h-[68px] w-full",
+                          isDarkMode ? "text-[#6cf8bb]" : "text-[#006c49]",
+                        ].join(" ")}
+                        viewBox="0 0 144 68"
+                        fill="none"
+                      >
+                        <path
+                          d="M5 14.5H139M5 34H139M5 53.5H139"
+                          stroke="currentColor"
+                          strokeDasharray="2 4"
+                          opacity="0.16"
+                        />
+                        <path
+                          d="M8 49C20 46 22 37 34 39S51 48 63 34 81 30 92 25 112 29 121 18 133 15 138 10V58H8V49Z"
+                          fill="currentColor"
+                          opacity="0.12"
+                        />
+                        <path
+                          d="M8 49C20 46 22 37 34 39S51 48 63 34 81 30 92 25 112 29 121 18 133 15 138 10"
+                          stroke="currentColor"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          strokeWidth="2.5"
+                        />
+                        <circle
+                          cx="138"
+                          cy="10"
+                          r="4"
+                          fill="currentColor"
+                          stroke={isDarkMode ? "#1e2238" : "#e6f0e9"}
+                          strokeWidth="2"
+                        />
+                      </svg>
+                      <div
+                        className={[
+                          "flex w-full justify-between px-1 text-[8px] font-medium",
+                          isDarkMode ? "text-[#c2c5e2]/70" : "text-[#46685a]/75",
+                        ].join(" ")}
+                      >
+                        <span>M</span>
+                        <span>T</span>
+                        <span>W</span>
+                        <span>T</span>
+                        <span>F</span>
+                        <span>S</span>
+                        <span>S</span>
+                      </div>
+                    </div>
                   </div>
                 </div>
 
@@ -3389,9 +3451,7 @@ export default function Page() {
                         Recently deleted
                       </span>
                       <span className="mt-1 block text-[11px] text-[#77767e]">
-                        {retainedDeletedList.length} task
-                        {retainedDeletedList.length === 1 ? "" : "s"} · Deleted
-                        for 30 days
+                        View deleted tasks
                       </span>
                     </span>
                   </span>
