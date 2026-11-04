@@ -119,22 +119,22 @@ const doneFilters = [
   "Maintenance",
 ] as const;
 const lightCategoryChartColors: Record<Category, string> = {
-  Work: "#005a9c",
-  Personal: "#6f2da8",
-  People: "#b4235a",
-  Strategy: "#b64d00",
-  Audit: "#007f73",
-  Maintenance: "#587f00",
-  School: "#6b5b95",
+  Work: "#6f2da8",
+  Personal: "#b4235a",
+  People: "#b64d00",
+  Strategy: "#007f73",
+  Audit: "#587f00",
+  Maintenance: "#6b5b95",
+  School: "#005a9c",
 };
 const darkCategoryChartColors: Record<Category, string> = {
-  Work: "#62b6ff",
-  Personal: "#c084fc",
-  People: "#ff6b9d",
-  Strategy: "#ff9b54",
-  Audit: "#2dd4bf",
-  Maintenance: "#c1f266",
-  School: "#b8a4ff",
+  Work: "#c084fc",
+  Personal: "#ff6b9d",
+  People: "#ff9b54",
+  Strategy: "#2dd4bf",
+  Audit: "#c1f266",
+  Maintenance: "#b8a4ff",
+  School: "#62b6ff",
 };
 const STORAGE_KEY = "focuspulse-activity";
 const supabase = getSupabaseBrowserClient();
@@ -1279,6 +1279,7 @@ export default function Page() {
       };
     };
     const selectedMonthCounts = getMonthCounts(selectedMonthKey);
+    const currentMonthCounts = getMonthCounts(currentMonthKey());
     const categoryCounts = completedInMonth.reduce<Record<string, number>>(
       (counts, task) => {
         counts[task.category] = (counts[task.category] ?? 0) + 1;
@@ -1293,6 +1294,7 @@ export default function Page() {
     return {
       totalTrackedTasks: selectedMonthCounts.tracked,
       completionRate: selectedMonthCounts.rate,
+      currentMonthCompletionRate: currentMonthCounts.rate,
       completedThisMonth: completedInMonth.length,
       activeThisMonth: selectedMonthCounts.active,
       completedToday: completedList.filter((task) => task.group === "Today")
@@ -1443,7 +1445,7 @@ export default function Page() {
     ? (currentMonthCalendar.days.find((day) => day?.key === selectedCalendarDay)
         ?.taskTitles ?? [])
     : [];
-  const focusProgress = analytics.completionRate;
+  const focusProgress = analytics.currentMonthCompletionRate;
   const taskCalendar = useMemo(() => {
     const year = taskCalendarMonth.getFullYear();
     const month = taskCalendarMonth.getMonth();
@@ -3564,7 +3566,7 @@ export default function Page() {
                 </div>
                 <div className="relative top-1 flex items-baseline gap-1.5">
                   <div className="text-[30px] font-semibold tracking-[-0.03em]">
-                    {analytics.completionRate}%
+                  {focusProgress}%
                   </div>
                   <div
                     className={[
