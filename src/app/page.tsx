@@ -11,6 +11,7 @@ import {
   CheckCircle2,
   Clock3,
   CirclePlus,
+  CircleUserRound,
   ChevronLeft,
   ChevronDown,
   ChevronRight,
@@ -428,6 +429,7 @@ export default function Page() {
   const [taskCalendarMonth, setTaskCalendarMonth] = useState(() => new Date());
   const [isTaskCalendarOpen, setIsTaskCalendarOpen] = useState(false);
   const [isDarkMode, setIsDarkMode] = useState(false);
+  const [isProfileOpen, setIsProfileOpen] = useState(false);
   const categoryChartColors = isDarkMode
     ? darkCategoryChartColors
     : lightCategoryChartColors;
@@ -445,6 +447,7 @@ export default function Page() {
   const completionTimersRef = useRef<Map<number, number>>(new Map());
   const filterScrollRef = useRef<HTMLDivElement | null>(null);
   const notificationRef = useRef<HTMLDivElement | null>(null);
+  const profileRef = useRef<HTMLDivElement | null>(null);
   const monthlyCompletionScrollRef = useRef<HTMLDivElement | null>(null);
   const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
   const [analyticsYear, setAnalyticsYear] = useState(new Date().getFullYear());
@@ -858,6 +861,22 @@ export default function Page() {
     document.addEventListener("pointerdown", handlePointerDown);
     return () => document.removeEventListener("pointerdown", handlePointerDown);
   }, [isNotificationsOpen]);
+
+  useEffect(() => {
+    if (!isProfileOpen) return;
+
+    const handlePointerDown = (event: PointerEvent) => {
+      if (
+        profileRef.current &&
+        !profileRef.current.contains(event.target as Node)
+      ) {
+        setIsProfileOpen(false);
+      }
+    };
+
+    document.addEventListener("pointerdown", handlePointerDown);
+    return () => document.removeEventListener("pointerdown", handlePointerDown);
+  }, [isProfileOpen]);
 
   const filteredTasks = useMemo(() => {
     const lowerQuery = newTaskSearch.trim().toLowerCase();
@@ -1790,10 +1809,10 @@ export default function Page() {
           <div className="flex items-center gap-3">
             <Image
               alt="TverTask App Logo"
-              className="h-12 w-12 rounded-full object-cover"
+              className="h-11 w-11 rounded-full object-cover"
               src="/New-logo.png"
-              width={48}
-              height={48}
+              width={44}
+              height={44}
             />
             <h1 className="text-[18px] font-semibold tracking-[-0.01em] text-[#2d3135]">
               TverTask
@@ -1807,13 +1826,13 @@ export default function Page() {
                 aria-expanded={isNotificationsOpen}
                 onClick={() => setIsNotificationsOpen((open) => !open)}
                 className={[
-                  "notification-trigger relative rounded-full border p-2 transition-colors",
+                  "notification-trigger relative flex h-11 w-11 items-center justify-center rounded-full border transition-colors",
                   isDarkMode
                     ? "border-[#39415e] bg-[#1e2238] text-[#6cf8bb] hover:bg-[#282e47]"
                     : "border-[#c7cbd0] bg-[#fafafc] text-[#2d3135] hover:bg-[#f2f4f6]",
                 ].join(" ")}
               >
-                <Bell className="h-4 w-4" />
+                <Bell className="h-5 w-5" />
                 {overdueTasks.length > 0 && (
                   <span className="absolute right-0.5 top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#ba1a1a] px-1 text-[9px] font-bold text-white">
                     {overdueTasks.length > 9 ? "9+" : overdueTasks.length}
@@ -1857,38 +1876,81 @@ export default function Page() {
                 </div>
               )}
             </div>
-            <button
-              type="button"
-              aria-label={
-                isDarkMode ? "Switch to light mode" : "Switch to dark mode"
-              }
-              onClick={() => setIsDarkMode((darkMode) => !darkMode)}
-              className={[
-                "theme-mode-button rounded-full border p-2",
-                isDarkMode
-                  ? "border-[#39415e] bg-[#1e2238] text-[#6cf8bb]"
-                  : "border-[#c7cbd0] bg-[#fafafc] text-[#2d3135]",
-              ].join(" ")}
-            >
-              {isDarkMode ? (
-                <Sun className="h-4 w-4" />
-              ) : (
-                <Moon className="h-4 w-4" />
+            <div ref={profileRef} className="relative">
+              <button
+                type="button"
+                aria-label="Open profile"
+                aria-expanded={isProfileOpen}
+                onClick={() => setIsProfileOpen((open) => !open)}
+                className={[
+                  "flex h-11 w-11 items-center justify-center rounded-full border transition-colors",
+                  isDarkMode
+                    ? "border-[#39415e] bg-[#1e2238] text-[#6cf8bb] hover:bg-[#282e47]"
+                    : "border-[#c7cbd0] bg-[#fafafc] text-[#2d3135] hover:bg-[#f2f4f6]",
+                ].join(" ")}
+              >
+                <CircleUserRound className="h-5 w-5" />
+              </button>
+              {isProfileOpen && (
+                <div className="profile-popover absolute right-0 top-11 z-40 w-64 rounded-xl border border-[#e6e8ea] bg-[#fafafc] p-3 shadow-[0_10px_24px_rgba(25,28,30,0.14)]">
+                  <div className="border-b border-[#e6e8ea] px-1 pb-3">
+                    <h2 className="profile-heading text-[14px] font-semibold leading-5 text-[#2d3135]">
+                      Profile
+                    </h2>
+                    <p className="profile-email mt-1 truncate text-[12px] leading-4 text-[#77767e]">
+                      {user.email}
+                    </p>
+                  </div>
+                  <div className="flex items-center justify-between gap-3 px-1 py-3">
+                    <div className="flex items-center gap-2">
+                      {isDarkMode ? (
+                        <Moon className="h-4 w-4 text-[#006c49]" />
+                      ) : (
+                        <Sun className="h-4 w-4 text-[#006c49]" />
+                      )}
+                      <span className="profile-mode-label profile-option-label text-[13px] font-medium leading-5 text-[#46464d]">
+                        {isDarkMode ? "Dark mode" : "Light mode"}
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={isDarkMode}
+                      aria-label={
+                        isDarkMode
+                          ? "Switch to light mode"
+                          : "Switch to dark mode"
+                      }
+                      onClick={() => setIsDarkMode((darkMode) => !darkMode)}
+                      className={[
+                        "relative h-6 w-11 rounded-full p-0.5 transition-colors",
+                        isDarkMode ? "bg-[#006c49]" : "bg-[#c7cbd0]",
+                      ].join(" ")}
+                    >
+                      <span
+                        className={[
+                          "block h-5 w-5 rounded-full bg-white shadow-sm transition-transform",
+                          isDarkMode ? "translate-x-5" : "translate-x-0",
+                        ].join(" ")}
+                      />
+                    </button>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsProfileOpen(false);
+                      setIsSignOutConfirmOpen(true);
+                    }}
+                    className="profile-sign-out flex w-full items-center gap-2 rounded-lg px-1 py-2.5 text-left transition-colors hover:bg-[#ffdad6]/40"
+                  >
+                    <LogOut className="h-4 w-4 text-[#ba1a1a]" />
+                    <span className="profile-option-label text-[13px] font-medium leading-5 text-[#ba1a1a]">
+                      Sign out
+                    </span>
+                  </button>
+                </div>
               )}
-            </button>
-            <button
-              type="button"
-              onClick={() => setIsSignOutConfirmOpen(true)}
-              title={`Sign out ${user.email ?? ""}`}
-              className={[
-                "rounded-full border p-2 transition-colors",
-                isDarkMode
-                  ? "border-[#39415e] bg-[#1e2238] hover:bg-[#282e47]"
-                  : "border-[#c7cbd0] bg-[#fafafc] hover:bg-[#f2f4f6]",
-              ].join(" ")}
-            >
-              <LogOut className="h-4 w-4 text-[#ba1a1a]" />
-            </button>
+            </div>
           </div>
         </div>
       </header>

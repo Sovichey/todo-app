@@ -616,6 +616,36 @@ input {
   background-color: #1e2238;
 }
 
+.app-dark .profile-popover {
+  border-color: #464d6b;
+  background-color: #1e2238;
+}
+
+.app-dark .profile-heading {
+  color: #f4f7ff;
+}
+
+.app-dark .profile-email,
+.app-dark .profile-mode-label {
+  color: #cbd3ed;
+}
+
+.app-dark .profile-sign-out .profile-option-label {
+  color: #ff8585;
+}
+
+.app-dark .profile-sign-out:hover {
+  background-color: #4b2931;
+}
+
+.app-dark .profile-sign-out:hover svg {
+  color: #ff8585;
+}
+
+.app-dark .profile-sign-out:hover .profile-option-label {
+  color: #ff8585;
+}
+
 .app-dark .notification-heading,
 .app-dark .notification-task-title {
   color: #f4f7ff;
