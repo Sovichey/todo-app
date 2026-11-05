@@ -449,12 +449,21 @@ export default function Page() {
   const notificationRef = useRef<HTMLDivElement | null>(null);
   const profileRef = useRef<HTMLDivElement | null>(null);
   const monthlyCompletionScrollRef = useRef<HTMLDivElement | null>(null);
+  const taskNameInputRef = useRef<HTMLTextAreaElement | null>(null);
   const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
   const [analyticsYear, setAnalyticsYear] = useState(new Date().getFullYear());
   const [analyticsMonth, setAnalyticsMonth] = useState(
     () => new Date(new Date().getFullYear(), new Date().getMonth(), 1),
   );
   const storageKey = user ? `${STORAGE_KEY}:${user.id}` : STORAGE_KEY;
+
+  useEffect(() => {
+    const taskNameInput = taskNameInputRef.current;
+    if (!taskNameInput) return;
+
+    taskNameInput.style.height = "auto";
+    taskNameInput.style.height = `${taskNameInput.scrollHeight}px`;
+  }, [isAddFormOpen, quickInput]);
 
   useEffect(() => {
     if (activeTab !== "analytics" || analyticsYear !== new Date().getFullYear()) {
@@ -2280,13 +2289,14 @@ export default function Page() {
                         >
                           Task name
                         </label>
-                        <input
+                        <textarea
                           id="new-task-name"
+                          ref={taskNameInputRef}
                           autoFocus
                           required
-                          className="w-full rounded-lg bg-[#f2f4f6] px-3 py-2.5 text-[14px] text-[#2d3135] placeholder:text-[#77767e] focus:outline-none focus:ring-2 focus:ring-[#6cf8bb]"
+                          rows={1}
+                          className="w-full resize-none overflow-hidden rounded-lg bg-[#f2f4f6] px-3 py-2.5 text-[14px] leading-5 text-[#2d3135] placeholder:text-[#77767e] focus:outline-none focus:ring-2 focus:ring-[#6cf8bb]"
                           placeholder="What needs to get done?"
-                          type="text"
                           value={quickInput}
                           onChange={(event) =>
                             setQuickInput(event.target.value)
@@ -2899,7 +2909,7 @@ export default function Page() {
                     <div
                       className="task-swipe-card relative rounded-xl p-4 shadow-sm hover:shadow-md"
                       style={{
-                        background: `linear-gradient(to right, ${sectionLabel === "Overdue" || task.priority === "High" || task.urgent ? "#EF4444" : isDarkMode ? "#6cf8bb" : "#006837"} 0 6px, ${isDarkMode ? "#1e2238" : "#ffffff"} 6px 100%)`,
+                        background: `linear-gradient(to right, ${sectionLabel === "Overdue" || task.priority === "High" || task.urgent ? "#EF4444" : task.priority === "Medium" ? isDarkMode ? "#FBBF24" : "#F59E0B" : isDarkMode ? "#6cf8bb" : "#006837"} 0 6px, ${sectionLabel === "Overdue" ? isDarkMode ? "#2b2028" : "#fff5f5" : isDarkMode ? "#1e2238" : "#ffffff"} 6px 100%)`,
                       }}
                     >
                     <div className="flex items-start gap-3">
@@ -3067,7 +3077,7 @@ export default function Page() {
                         <BarChart3 className="h-[14px] w-[14px]" />
                         Weekly overview
                       </span>
-                      <h2 className="mt-4 text-[28px] font-semibold tracking-[-0.03em]">
+                      <h2 className="mt-2 whitespace-nowrap text-[24px] font-semibold tracking-[-0.03em] sm:text-[28px]">
                         Activity Insights
                       </h2>
                       <p
@@ -3082,7 +3092,7 @@ export default function Page() {
                     </div>
                     <div
                       className={[
-                        "hidden w-40 shrink-0 flex-col items-end gap-1.5 rounded-2xl p-2.5 sm:flex",
+                        "flex w-40 shrink-0 flex-col items-end gap-1.5 rounded-2xl p-2.5",
                         isDarkMode ? "bg-white/[0.06]" : "bg-white/55",
                       ].join(" ")}
                     >
@@ -3613,7 +3623,7 @@ export default function Page() {
                   </span>
                 </div>
                 <div>
-                  <div className="text-[28px] font-semibold tracking-[-0.03em]">
+                  <div className="text-[24px] font-semibold tracking-[-0.03em] sm:text-[28px]">
                     Momentum is strong
                   </div>
                   <p
