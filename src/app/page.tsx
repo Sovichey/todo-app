@@ -6,11 +6,13 @@ import {
   Bolt,
   BriefcaseBusiness,
   CalendarDays,
+  CalendarCheck2,
   Check,
   CheckCheck,
   CheckCircle2,
   Clock3,
   CirclePlus,
+  CircleCheck,
   CircleUserRound,
   ChevronLeft,
   ChevronDown,
@@ -22,6 +24,9 @@ import {
   Heart,
   History,
   LogOut,
+  Layers,
+  LayoutList,
+  ListTodo,
   MoreVertical,
   Moon,
   Pencil,
@@ -29,7 +34,6 @@ import {
   Search,
   Sparkles,
   Sun,
-  Target,
   Trash2,
   TrendingUp,
   Undo2,
@@ -1549,13 +1553,6 @@ export default function Page() {
       ],
     };
   }, [currentTime, taskCalendarMonth, taskList]);
-  const moveFilters = (direction: "left" | "right") => {
-    filterScrollRef.current?.scrollBy({
-      left: direction === "left" ? -180 : 180,
-      behavior: "smooth",
-    });
-  };
-
   if (!authReady) {
     return (
       <main className="flex min-h-screen items-center justify-center bg-[#eff2f5] px-5">
@@ -1835,7 +1832,7 @@ export default function Page() {
                 aria-expanded={isNotificationsOpen}
                 onClick={() => setIsNotificationsOpen((open) => !open)}
                 className={[
-                  "notification-trigger relative flex h-11 w-11 items-center justify-center rounded-full border transition-colors",
+                  "notification-trigger relative flex h-11 w-11 items-center justify-center rounded-full border transition-all hover:scale-105",
                   isDarkMode
                     ? "border-[#39415e] bg-[#1e2238] text-[#6cf8bb] hover:bg-[#282e47]"
                     : "border-[#c7cbd0] bg-[#fafafc] text-[#2d3135] hover:bg-[#f2f4f6]",
@@ -1892,7 +1889,7 @@ export default function Page() {
                 aria-expanded={isProfileOpen}
                 onClick={() => setIsProfileOpen((open) => !open)}
                 className={[
-                  "flex h-11 w-11 items-center justify-center rounded-full border transition-colors",
+                  "flex h-11 w-11 items-center justify-center rounded-full border transition-all hover:scale-105",
                   isDarkMode
                     ? "border-[#39415e] bg-[#1e2238] text-[#6cf8bb] hover:bg-[#282e47]"
                     : "border-[#c7cbd0] bg-[#fafafc] text-[#2d3135] hover:bg-[#f2f4f6]",
@@ -3215,17 +3212,17 @@ export default function Page() {
                     {
                       label: "Completed this month",
                       value: analytics.completedThisMonth,
-                      icon: TrendingUp,
+                      icon: CalendarCheck2,
                     },
                     {
                       label: "Active tasks",
                       value: analytics.activeThisMonth,
-                      icon: Target,
+                      icon: ListTodo,
                     },
                     {
                       label: "All tasks",
                       value: analytics.totalTrackedTasks,
-                      icon: Sparkles,
+                      icon: Layers,
                     },
                   ].map(({ label, value, icon: Icon }) => (
                     <div
@@ -3704,14 +3701,6 @@ export default function Page() {
                 )}
               </div>
               <div className="mt-3 flex items-center gap-1">
-                <button
-                  type="button"
-                  aria-label="Scroll completed task types left"
-                  onClick={() => moveFilters("left")}
-                  className="task-nav-arrow shrink-0 rounded-md p-1 text-[#46464d] hover:bg-[#f2f4f6]"
-                >
-                  <ChevronLeft className="h-4 w-4" />
-                </button>
                 <div
                   ref={filterScrollRef}
                   className="filter-scroll flex min-w-0 flex-1 gap-2 overflow-x-auto pb-1"
@@ -3734,14 +3723,6 @@ export default function Page() {
                     </button>
                   ))}
                 </div>
-                <button
-                  type="button"
-                  aria-label="Scroll completed task types right"
-                  onClick={() => moveFilters("right")}
-                  className="task-nav-arrow shrink-0 rounded-md p-1 text-[#46464d] hover:bg-[#f2f4f6]"
-                >
-                  <ChevronRight className="h-4 w-4" />
-                </button>
               </div>
             </div>
 
@@ -3925,7 +3906,7 @@ export default function Page() {
                 ].join(" ")}
               >
                 <span className="flex h-8 w-8 items-center justify-center">
-                  <CheckCircle2 className="h-[22px] w-[22px]" />
+                  <LayoutList className="h-[22px] w-[22px]" />
                 </span>
                 <span className="mt-0.5 text-[11px] font-medium leading-3">
                   Tasks
@@ -3953,7 +3934,7 @@ export default function Page() {
                 ].join(" ")}
               >
                 <span className="flex h-8 w-8 items-center justify-center">
-                  <Target className="h-[22px] w-[22px]" />
+                  <CircleCheck className="h-[22px] w-[22px]" />
                 </span>
                 <span className="mt-0.5 text-[11px] font-medium leading-3">
                   Done

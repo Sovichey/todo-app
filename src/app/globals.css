@@ -664,11 +664,6 @@ input {
   background-color: #4b2931;
 }
 
-.app-dark .notification-trigger:hover {
-  background-color: #6cf8bb;
-  color: rgb(30, 34, 56);
-}
-
 .app-light .theme-mode-button:hover {
   border-color: #c7cbd0;
   background-color: #e6ebe6;
