@@ -252,10 +252,9 @@ function isFutureMonth(monthKey: string) {
 }
 
 function normalizeCompletedMonth(value: unknown) {
-  const currentMonth = currentMonthKey();
-  return value === "2026-10" || typeof value !== "string"
-    ? currentMonth
-    : value;
+  return typeof value === "string" && /^\d{4}-(0[1-9]|1[0-2])$/.test(value)
+    ? value
+    : currentMonthKey();
 }
 
 function getCompletedMonthKey(task: CompletedTask) {
@@ -362,16 +361,38 @@ type PersistedActivity = {
   completedList?: CompletedTask[];
   deletedList?: DeletedTask[];
   isDarkMode?: boolean;
+  updatedAt?: string;
 };
 
-type CloudActivity = Pick<
-  PersistedActivity,
-  "taskList" | "completedList" | "deletedList"
->;
+type CloudActivity = {
+  taskList: Task[];
+  completedList: CompletedTask[];
+  deletedList: DeletedTask[];
+};
+
+type ActivityBackup = {
+  id: number;
+  state: CloudActivity;
+  state_updated_at: string;
+  backed_up_at: string;
+};
+
+const ACTIVITY_BACKUPS_PAGE_SIZE = 20;
+
+function isCloudActivity(value: unknown): value is CloudActivity {
+  if (!value || typeof value !== "object") return false;
+  const activity = value as Record<string, unknown>;
+  return (
+    Array.isArray(activity.taskList) &&
+    Array.isArray(activity.completedList) &&
+    Array.isArray(activity.deletedList)
+  );
+}
 
 export default function Page() {
   const [user, setUser] = useState<User | null>(null);
   const [authReady, setAuthReady] = useState(!supabase);
+  const [authSessionVersion, setAuthSessionVersion] = useState(0);
   const [authMode, setAuthMode] = useState<"sign-in" | "sign-up">("sign-in");
   const [authEmail, setAuthEmail] = useState("");
   const [authPassword, setAuthPassword] = useState("");
@@ -417,7 +438,12 @@ export default function Page() {
   const [deletedList, setDeletedList] = useState<DeletedTask[]>([]);
   const [isHydrated, setIsHydrated] = useState(false);
   const [isCloudLoaded, setIsCloudLoaded] = useState(!supabase);
+  const [loadedActivitySession, setLoadedActivitySession] = useState<number | null>(null);
+  const [activityLoadError, setActivityLoadError] = useState("");
+  const [activitySaveError, setActivitySaveError] = useState("");
+  const [activityLoadAttempt, setActivityLoadAttempt] = useState(0);
   const skipCloudSaveRef = useRef(false);
+  const cloudSaveQueueRef = useRef<Promise<void>>(Promise.resolve());
   const [showDeletedTasks, setShowDeletedTasks] = useState(false);
   const [isDeleteAllConfirmOpen, setIsDeleteAllConfirmOpen] = useState(false);
   const [isSignOutConfirmOpen, setIsSignOutConfirmOpen] = useState(false);
@@ -434,6 +460,17 @@ export default function Page() {
   const [isTaskCalendarOpen, setIsTaskCalendarOpen] = useState(false);
   const [isDarkMode, setIsDarkMode] = useState(false);
   const [isProfileOpen, setIsProfileOpen] = useState(false);
+  const [isActivityBackupsOpen, setIsActivityBackupsOpen] = useState(false);
+  const [activityBackups, setActivityBackups] = useState<ActivityBackup[]>([]);
+  const [activityBackupsCount, setActivityBackupsCount] = useState(0);
+  const [activityBackupsPage, setActivityBackupsPage] = useState(0);
+  const [activityBackupsRefresh, setActivityBackupsRefresh] = useState(0);
+  const [isActivityBackupsLoading, setIsActivityBackupsLoading] =
+    useState(false);
+  const [activityBackupsError, setActivityBackupsError] = useState("");
+  const [backupToRestore, setBackupToRestore] =
+    useState<ActivityBackup | null>(null);
+  const [isRestoringBackup, setIsRestoringBackup] = useState(false);
   const categoryChartColors = isDarkMode
     ? darkCategoryChartColors
     : lightCategoryChartColors;
@@ -501,6 +538,9 @@ export default function Page() {
         setAuthError("Unable to restore your session. Please sign in again.");
       }
       setUser(data.session?.user ?? null);
+      setIsCloudLoaded(false);
+      setActivityLoadError("");
+      setAuthSessionVersion((version) => version + 1);
       setAuthReady(true);
     };
 
@@ -512,6 +552,9 @@ export default function Page() {
         setAuthMessage("");
       }
       setUser(session?.user ?? null);
+      setIsCloudLoaded(false);
+      setActivityLoadError("");
+      setAuthSessionVersion((version) => version + 1);
       setAuthReady(true);
     });
 
@@ -671,9 +714,14 @@ export default function Page() {
       return;
     }
 
-    const savedActivity =
-      window.localStorage.getItem(storageKey) ??
-      window.localStorage.getItem(STORAGE_KEY);
+    let savedActivity: string | null = null;
+    try {
+      savedActivity =
+        window.localStorage.getItem(storageKey) ??
+        window.localStorage.getItem(STORAGE_KEY);
+    } catch (error) {
+      console.error("Unable to read local TverTask activity.", error);
+    }
     let localActivity: PersistedActivity | null = null;
 
     if (savedActivity) {
@@ -688,6 +736,7 @@ export default function Page() {
     }
 
     const loadCloudActivity = async () => {
+      let loadError = "";
       if (!supabase) {
         if (!isCancelled) setIsHydrated(true);
         return;
@@ -695,7 +744,7 @@ export default function Page() {
 
       const { data, error } = await supabase
         .from("app_state")
-        .select("state")
+        .select("state, updated_at")
         .eq("user_id", user.id)
         .maybeSingle();
 
@@ -703,10 +752,73 @@ export default function Page() {
 
       if (error) {
         console.error("Unable to load TverTask activity from Supabase.", error);
+        loadError =
+          "Your saved tasks could not be loaded. They have not been overwritten. Check your connection and retry.";
+        setActivityLoadError(
+          loadError,
+        );
       } else if (data?.state) {
-        skipCloudSaveRef.current = true;
-        applyActivity(data.state as CloudActivity, false);
-      } else if (localActivity) {
+        if (!isCloudActivity(data.state)) {
+          loadError =
+            "Your saved task data could not be verified, so it was not loaded or overwritten. Please retry or contact support.";
+          setActivityLoadError(
+            loadError,
+          );
+        } else {
+          const localUpdatedAt = localActivity?.updatedAt
+            ? new Date(localActivity.updatedAt)
+            : null;
+          const cloudUpdatedAt = new Date(data.updated_at);
+          if (Number.isNaN(cloudUpdatedAt.getTime())) {
+            loadError =
+              "Your saved task data has an invalid sync time, so it was not loaded or overwritten. Please retry or contact support.";
+            setActivityLoadError(loadError);
+            return;
+          }
+          const localIsNewer =
+            localActivity !== null &&
+            localUpdatedAt !== null &&
+            !Number.isNaN(localUpdatedAt.getTime()) &&
+            localUpdatedAt.getTime() > cloudUpdatedAt.getTime();
+          if (localIsNewer && !isCloudActivity(localActivity)) {
+            loadError =
+              "A newer local task copy could not be verified, so it was not uploaded or replaced. Please contact support.";
+            setActivityLoadError(loadError);
+            return;
+          }
+          const preferLocal =
+            localIsNewer && isCloudActivity(localActivity);
+
+          if (preferLocal && localActivity) {
+            const { error: syncError } = await supabase
+              .from("app_state")
+              .upsert({
+                id: user.id,
+                user_id: user.id,
+                state: {
+                  taskList: localActivity.taskList ?? [],
+                  completedList: localActivity.completedList ?? [],
+                  deletedList: localActivity.deletedList ?? [],
+                } satisfies CloudActivity,
+                updated_at: localActivity.updatedAt,
+              });
+            if (syncError) {
+              console.error(
+                "Unable to restore the newer local TverTask activity to Supabase.",
+                syncError,
+              );
+              loadError =
+                "A newer local copy of your tasks could not be synced. It is still saved on this device. Check your connection and retry.";
+              setActivityLoadError(
+                loadError,
+              );
+            }
+          } else {
+            skipCloudSaveRef.current = true;
+            applyActivity(data.state, false);
+          }
+        }
+      } else if (localActivity && isCloudActivity(localActivity)) {
         const { error: migrationError } = await supabase
           .from("app_state")
           .upsert({
@@ -724,11 +836,22 @@ export default function Page() {
             "Unable to migrate local TverTask activity to Supabase.",
             migrationError,
           );
+          loadError =
+            "Your saved tasks could not be synced. They are still saved on this device. Check your connection and retry.";
+          setActivityLoadError(
+            loadError,
+          );
         }
+      } else if (localActivity) {
+        loadError =
+          "Your local task data could not be verified, so it was not uploaded or overwritten. Please contact support.";
+        setActivityLoadError(loadError);
       }
 
+      if (loadError) return;
       setIsCloudLoaded(true);
       setIsHydrated(true);
+      setLoadedActivitySession(authSessionVersion);
     };
 
     void loadCloudActivity();
@@ -751,8 +874,15 @@ export default function Page() {
               ? (payload.new as { state?: unknown }).state
               : null;
           if (!state || isCancelled) return;
+          if (!isCloudActivity(state)) {
+            setActivityLoadError(
+              "A task sync update could not be verified. Your current data was not replaced. Please reload your tasks.",
+            );
+            setIsCloudLoaded(false);
+            return;
+          }
           skipCloudSaveRef.current = true;
-          applyActivity(state as CloudActivity, false);
+          applyActivity(state, false);
         },
       )
       .subscribe();
@@ -761,10 +891,132 @@ export default function Page() {
       isCancelled = true;
       if (channel) void supabase?.removeChannel(channel);
     };
-  }, [applyActivity, storageKey, user]);
+  }, [
+    activityLoadAttempt,
+    applyActivity,
+    authSessionVersion,
+    storageKey,
+    user,
+  ]);
 
   useEffect(() => {
-    if (!isHydrated || !isCloudLoaded || !user) return;
+    if (!isActivityBackupsOpen || !user || !supabase) return;
+
+    let isCancelled = false;
+    void supabase
+      .from("app_state_history")
+      .select("id, state, state_updated_at, backed_up_at", { count: "exact" })
+      .eq("user_id", user.id)
+      .order("backed_up_at", { ascending: false })
+      .order("id", { ascending: false })
+      .range(
+        activityBackupsPage * ACTIVITY_BACKUPS_PAGE_SIZE,
+        (activityBackupsPage + 1) * ACTIVITY_BACKUPS_PAGE_SIZE - 1,
+      )
+      .then(({ data, error, count }) => {
+        if (isCancelled) return;
+        if (error) {
+          console.error("Unable to load TverTask task backups.", error);
+          setActivityBackups([]);
+          setActivityBackupsError(
+            "Unable to load cloud backups. Make sure the backup SQL setup has been applied in Supabase, then retry.",
+          );
+          setIsActivityBackupsLoading(false);
+          return;
+        }
+
+        const backups = (data ?? []).filter(
+          (backup): backup is ActivityBackup =>
+            isCloudActivity(backup.state) &&
+            typeof backup.state_updated_at === "string" &&
+            typeof backup.backed_up_at === "string",
+        );
+        if (backups.length !== (data ?? []).length) {
+          setActivityBackups([]);
+          setActivityBackupsError(
+            "Some backup records could not be verified and were not shown. Contact support before restoring.",
+          );
+          setIsActivityBackupsLoading(false);
+          return;
+        }
+
+        setActivityBackups(backups);
+        setActivityBackupsCount(count ?? 0);
+        setActivityBackupsError("");
+        setIsActivityBackupsLoading(false);
+      }, (error: unknown) => {
+        if (isCancelled) return;
+        console.error("Unable to load TverTask task backups.", error);
+        setActivityBackups([]);
+        setActivityBackupsError(
+          "Unable to load cloud backups. Check your connection and retry.",
+        );
+        setIsActivityBackupsLoading(false);
+      });
+
+    return () => {
+      isCancelled = true;
+    };
+  }, [
+    activityBackupsPage,
+    activityBackupsRefresh,
+    isActivityBackupsOpen,
+    user,
+  ]);
+
+  const restoreActivityBackup = async () => {
+    if (!backupToRestore || !user || !supabase || isRestoringBackup) return;
+
+    setIsRestoringBackup(true);
+    setActivityBackupsError("");
+    try {
+      const { error } = await supabase
+        .from("app_state")
+        .upsert({
+          id: user.id,
+          user_id: user.id,
+          state: backupToRestore.state,
+          updated_at: new Date().toISOString(),
+        });
+
+      if (error) {
+        console.error(
+          "Unable to restore the selected TverTask backup.",
+          error,
+        );
+        setActivityBackupsError(
+          "The restore could not be confirmed. Check your current tasks and backup history before trying again.",
+        );
+        setIsRestoringBackup(false);
+        return;
+      }
+
+      skipCloudSaveRef.current = true;
+      applyActivity(backupToRestore.state, false);
+      setBackupToRestore(null);
+      setIsActivityBackupsOpen(false);
+      setActivityBackupsError(
+        "",
+      );
+    } catch (error) {
+      console.error("Unable to restore the selected TverTask backup.", error);
+      setActivityBackupsError(
+        "The restore could not be confirmed. Check your current tasks and backup history before trying again.",
+      );
+    } finally {
+      setIsRestoringBackup(false);
+    }
+  };
+
+  useEffect(() => {
+    if (
+      !isHydrated ||
+      !isCloudLoaded ||
+      !user ||
+      loadedActivitySession !== authSessionVersion
+    ) {
+      return;
+    }
 
     const activity = {
       activeTab,
@@ -773,6 +1025,7 @@ export default function Page() {
       completedList,
       deletedList,
       isDarkMode,
+      updatedAt: new Date().toISOString(),
     };
     const cloudActivity: CloudActivity = {
       taskList,
@@ -792,19 +1045,36 @@ export default function Page() {
       return;
     }
 
-    void supabase
-      .from("app_state")
-      .upsert({
-        id: user.id,
-        user_id: user?.id,
-        state: cloudActivity,
-        updated_at: new Date().toISOString(),
-      })
-      .then(({ error }) => {
-        if (error) {
+    cloudSaveQueueRef.current = cloudSaveQueueRef.current.then(
+      async () => {
+        try {
+          const { error } = await supabase
+            .from("app_state")
+            .upsert({
+              id: user.id,
+              user_id: user.id,
+              state: cloudActivity,
+              updated_at: activity.updatedAt,
+            });
+          if (error) {
+            console.error(
+              "Unable to save TverTask activity to Supabase.",
+              error,
+            );
+            setActivitySaveError(
+              "Changes are saved on this device but could not sync to your account. Check your connection.",
+            );
+          } else {
+            setActivitySaveError("");
+          }
+        } catch (error) {
           console.error("Unable to save TverTask activity to Supabase.", error);
+          setActivitySaveError(
+            "Changes are saved on this device but could not sync to your account. Check your connection.",
+          );
         }
-      });
+      },
+    );
   }, [
     activeTab,
     completedList,
@@ -812,6 +1082,8 @@ export default function Page() {
     isCloudLoaded,
     isDarkMode,
     isHydrated,
+    authSessionVersion,
+    loadedActivitySession,
     showDeletedTasks,
     taskList,
     storageKey,
@@ -913,6 +1185,17 @@ export default function Page() {
         return matchesFilter && matchesSearch;
       })
       .sort((firstTask, secondTask) => {
+        const sectionOrder: Record<string, number> = {
+          Overdue: 0,
+          Today: 1,
+          Tomorrow: 2,
+          Upcoming: 3,
+        };
+        const sectionDifference =
+          sectionOrder[getTaskSectionLabel(firstTask, currentTime)] -
+          sectionOrder[getTaskSectionLabel(secondTask, currentTime)];
+        if (sectionDifference !== 0) return sectionDifference;
+
         const firstDeadline = firstTask.date
           ? getDeadlineDate(
               firstTask.date,
@@ -946,7 +1229,7 @@ export default function Page() {
 
         return firstDeadline.getTime() - secondDeadline.getTime();
       });
-  }, [activeFilter, newTaskSearch, taskList]);
+  }, [activeFilter, currentTime, newTaskSearch, taskList]);
 
   const taskSectionCounts = useMemo(() => {
     return filteredTasks.reduce<Record<string, number>>((counts, task) => {
@@ -1802,6 +2085,42 @@ export default function Page() {
     );
   }
 
+  if (
+    !isCloudLoaded ||
+    loadedActivitySession !== authSessionVersion
+  ) {
+    return (
+      <main className="flex min-h-screen items-center justify-center bg-[#eff2f5] px-5">
+        <div className="w-full max-w-sm rounded-2xl bg-[#fafafc] p-6 text-center shadow-sm">
+          <h1 className="text-xl font-semibold text-[#2d3135]">
+            {activityLoadError ? "Unable to load your tasks" : "Loading your tasks..."}
+          </h1>
+          {activityLoadError ? (
+            <>
+              <p role="alert" className="mt-3 text-sm leading-relaxed text-[#ba1a1a]">
+                {activityLoadError}
+              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  setActivityLoadError("");
+                  setActivityLoadAttempt((attempt) => attempt + 1);
+                }}
+                className="mt-5 w-full rounded-lg bg-[#006c49] px-4 py-2.5 text-sm font-semibold text-white"
+              >
+                Retry
+              </button>
+            </>
+          ) : (
+            <p className="mt-2 text-sm text-[#77767e]">
+              Syncing your saved tasks securely.
+            </p>
+          )}
+        </div>
+      </main>
+    );
+  }
+
   return (
     <div
       className={
@@ -1810,6 +2129,14 @@ export default function Page() {
           : "app-light min-h-screen bg-[#eff2f5] text-[#2d3135]"
       }
     >
+      {activitySaveError && (
+        <div
+          role="alert"
+          className="fixed inset-x-4 top-20 z-[60] mx-auto max-w-[440px] rounded-lg bg-[#fff1f0] px-4 py-3 text-sm text-[#ba1a1a] shadow-lg"
+        >
+          {activitySaveError}
+        </div>
+      )}
       <header className="fixed inset-x-0 top-0 z-50 border-b border-black/5 bg-[#eff2f5]/80 backdrop-blur-xl">
         <div className="mx-auto flex h-16 max-w-[480px] items-center justify-between px-5">
           <div className="flex items-center gap-3">
@@ -1945,6 +2272,22 @@ export default function Page() {
                     type="button"
                     onClick={() => {
                       setIsProfileOpen(false);
+                      setActivityBackupsError("");
+                      setIsActivityBackupsLoading(true);
+                      setActivityBackupsPage(0);
+                      setIsActivityBackupsOpen(true);
+                    }}
+                    className="flex w-full items-center gap-2 rounded-lg px-1 py-2.5 text-left text-[#46464d] transition-colors hover:bg-[#f2f4f6]"
+                  >
+                    <History className="h-4 w-4 text-[#006c49]" />
+                    <span className="text-[13px] font-medium leading-5">
+                      Task backup history
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsProfileOpen(false);
                       setIsSignOutConfirmOpen(true);
                     }}
                     className="profile-sign-out flex w-full items-center gap-2 rounded-lg px-1 py-2.5 text-left transition-colors hover:bg-[#ffdad6]/40"
@@ -1997,6 +2340,182 @@ export default function Page() {
               </button>
             </div>
           </div>
+        </div>
+      )}
+
+      {isActivityBackupsOpen && (
+        <div
+          className="modal-backdrop fixed inset-0 z-[90] flex items-center justify-center bg-[#2d3135]/45 px-4 py-6"
+          onClick={() => {
+            setIsActivityBackupsOpen(false);
+            setBackupToRestore(null);
+          }}
+          role="presentation"
+        >
+          <section
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="task-backups-title"
+            className={[
+              "flex max-h-full w-full max-w-[440px] flex-col overflow-hidden rounded-xl p-4 shadow-[0_16px_40px_rgba(25,28,30,0.2)]",
+              isDarkMode ? "bg-[#1e2238] text-white" : "bg-[#fafafc] text-[#2d3135]",
+            ].join(" ")}
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h2
+                  id="task-backups-title"
+                  className="text-[17px] font-semibold"
+                >
+                  Task backup history
+                </h2>
+                <p className="mt-1 text-[12px] text-[#77767e]">
+                  Cloud snapshots are kept indefinitely. Restoring a snapshot
+                  first backs up your current tasks.
+                </p>
+              </div>
+              <button
+                type="button"
+                aria-label="Close task backup history"
+                onClick={() => {
+                  setIsActivityBackupsOpen(false);
+                  setBackupToRestore(null);
+                }}
+                className="rounded-full p-1 text-[#77767e] hover:bg-[#f2f4f6]"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            {activityBackupsError && (
+              <div
+                role="alert"
+                className="mt-3 rounded-lg bg-[#ffdad6]/60 p-3 text-[12px] text-[#ba1a1a]"
+              >
+                {activityBackupsError}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActivityBackupsError("");
+                    setIsActivityBackupsLoading(true);
+                    setActivityBackupsRefresh((refresh) => refresh + 1);
+                  }}
+                  className="ml-2 font-semibold underline"
+                >
+                  Retry
+                </button>
+              </div>
+            )}
+
+            {backupToRestore && (
+              <div className="mt-3 rounded-lg border border-[#d8dce0] p-3">
+                <p className="text-[13px] font-semibold">
+                  Restore this snapshot?
+                </p>
+                <p className="mt-1 text-[12px] text-[#77767e]">
+                  This replaces your current task lists with the selected
+                  snapshot. Your current cloud data will be backed up first.
+                </p>
+                <div className="mt-3 flex justify-end gap-2">
+                  <button
+                    type="button"
+                    disabled={isRestoringBackup}
+                    onClick={() => setBackupToRestore(null)}
+                    className="rounded-md px-3 py-2 text-[11px] font-semibold text-[#46464d] hover:bg-[#f2f4f6] disabled:opacity-50"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    disabled={isRestoringBackup}
+                    onClick={() => void restoreActivityBackup()}
+                    className="rounded-md bg-[#006c49] px-3 py-2 text-[11px] font-semibold text-white disabled:opacity-50"
+                  >
+                    {isRestoringBackup ? "Restoring..." : "Restore snapshot"}
+                  </button>
+                </div>
+              </div>
+            )}
+
+            <div className="mt-3 min-h-0 flex-1 overflow-y-auto">
+              {isActivityBackupsLoading ? (
+                <p className="py-8 text-center text-[13px] text-[#77767e]">
+                  Loading backups...
+                </p>
+              ) : activityBackups.length === 0 && !activityBackupsError ? (
+                <p className="py-8 text-center text-[13px] text-[#77767e]">
+                  No cloud snapshots yet. A snapshot is created automatically
+                  before the next task-data change.
+                </p>
+              ) : (
+                <div className="flex flex-col gap-2">
+                  {activityBackups.map((backup) => (
+                    <div
+                      key={backup.id}
+                      className={[
+                        "flex items-center justify-between gap-3 rounded-lg p-3",
+                        isDarkMode ? "bg-[#282e47]" : "bg-[#f2f4f6]",
+                      ].join(" ")}
+                    >
+                      <div className="min-w-0">
+                        <p className="truncate text-[12px] font-semibold">
+                          {new Date(backup.backed_up_at).toLocaleString()}
+                        </p>
+                        <p className="mt-1 text-[11px] text-[#77767e]">
+                          {backup.state.taskList.length} active,{" "}
+                          {backup.state.completedList.length} completed,{" "}
+                          {backup.state.deletedList.length} deleted
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        disabled={isRestoringBackup}
+                        onClick={() => setBackupToRestore(backup)}
+                        className="shrink-0 rounded-md border border-[#c7cbd0] px-2.5 py-1.5 text-[11px] font-semibold text-[#006c49] disabled:opacity-50"
+                      >
+                        Restore
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {activityBackupsCount > ACTIVITY_BACKUPS_PAGE_SIZE && (
+              <div className="mt-3 flex items-center justify-between border-t border-[#d8dce0] pt-3">
+                <button
+                  type="button"
+                  disabled={activityBackupsPage === 0 || isActivityBackupsLoading}
+                  onClick={() => {
+                    setIsActivityBackupsLoading(true);
+                    setActivityBackupsPage((page) => page - 1);
+                  }}
+                  className="rounded-md px-3 py-2 text-[11px] font-semibold text-[#006c49] disabled:opacity-40"
+                >
+                  Newer
+                </button>
+                <span className="text-[11px] text-[#77767e]">
+                  Page {activityBackupsPage + 1} of{" "}
+                  {Math.ceil(activityBackupsCount / ACTIVITY_BACKUPS_PAGE_SIZE)}
+                </span>
+                <button
+                  type="button"
+                  disabled={
+                    (activityBackupsPage + 1) * ACTIVITY_BACKUPS_PAGE_SIZE >=
+                      activityBackupsCount || isActivityBackupsLoading
+                  }
+                  onClick={() => {
+                    setIsActivityBackupsLoading(true);
+                    setActivityBackupsPage((page) => page + 1);
+                  }}
+                  className="rounded-md px-3 py-2 text-[11px] font-semibold text-[#006c49] disabled:opacity-40"
+                >
+                  Older
+                </button>
+              </div>
+            )}
+          </section>
         </div>
       )}
 
