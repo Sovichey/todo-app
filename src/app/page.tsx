@@ -1838,8 +1838,13 @@ export default function Page() {
   }, [currentTime, taskCalendarMonth, taskList]);
   if (!authReady) {
     return (
-      <main className="flex min-h-screen items-center justify-center bg-[#eff2f5] px-5">
-        <p className="text-sm text-[#77767e]">Loading your account...</p>
+      <main
+        className={[
+          "flex min-h-screen items-center justify-center px-5",
+          isDarkMode ? "bg-[#101426] text-[#c2c5e2]" : "bg-[#eff2f5] text-[#77767e]",
+        ].join(" ")}
+      >
+        <p className="text-sm">Loading your account...</p>
       </main>
     );
   }
@@ -2090,14 +2095,35 @@ export default function Page() {
     loadedActivitySession !== authSessionVersion
   ) {
     return (
-      <main className="flex min-h-screen items-center justify-center bg-[#eff2f5] px-5">
-        <div className="w-full max-w-sm rounded-2xl bg-[#fafafc] p-6 text-center shadow-sm">
-          <h1 className="text-xl font-semibold text-[#2d3135]">
+      <main
+        className={[
+          "flex min-h-screen items-center justify-center px-5",
+          isDarkMode ? "bg-[#101426]" : "bg-[#eff2f5]",
+        ].join(" ")}
+      >
+        <div
+          className={[
+            "w-full max-w-sm rounded-2xl p-6 text-center shadow-sm",
+            isDarkMode ? "bg-[#1e2238]" : "bg-[#fafafc]",
+          ].join(" ")}
+        >
+          <h1
+            className={[
+              "text-xl font-semibold",
+              isDarkMode ? "text-white" : "text-[#2d3135]",
+            ].join(" ")}
+          >
             {activityLoadError ? "Unable to load your tasks" : "Loading your tasks..."}
           </h1>
           {activityLoadError ? (
             <>
-              <p role="alert" className="mt-3 text-sm leading-relaxed text-[#ba1a1a]">
+              <p
+                role="alert"
+                className={[
+                  "mt-3 text-sm leading-relaxed",
+                  isDarkMode ? "text-[#fca5a5]" : "text-[#ba1a1a]",
+                ].join(" ")}
+              >
                 {activityLoadError}
               </p>
               <button
@@ -2106,13 +2132,23 @@ export default function Page() {
                   setActivityLoadError("");
                   setActivityLoadAttempt((attempt) => attempt + 1);
                 }}
-                className="mt-5 w-full rounded-lg bg-[#006c49] px-4 py-2.5 text-sm font-semibold text-white"
+                className={[
+                  "mt-5 w-full rounded-lg px-4 py-2.5 text-sm font-semibold",
+                  isDarkMode
+                    ? "bg-[#6cf8bb] text-[#1e2238]"
+                    : "bg-[#006c49] text-white",
+                ].join(" ")}
               >
                 Retry
               </button>
             </>
           ) : (
-            <p className="mt-2 text-sm text-[#77767e]">
+            <p
+              className={[
+                "mt-2 text-sm",
+                isDarkMode ? "text-[#c2c5e2]" : "text-[#77767e]",
+              ].join(" ")}
+            >
               Syncing your saved tasks securely.
             </p>
           )}
