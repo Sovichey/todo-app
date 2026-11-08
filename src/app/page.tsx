@@ -2292,7 +2292,7 @@ export default function Page() {
                           autoFocus
                           required
                           rows={1}
-                          className="w-full resize-none overflow-hidden rounded-lg bg-[#f2f4f6] px-3 py-2.5 text-[14px] leading-5 text-[#2d3135] placeholder:text-[#77767e] focus:outline-none focus:ring-2 focus:ring-[#6cf8bb]"
+                          className="w-full resize-none overflow-hidden rounded-lg bg-[#f2f4f6] px-3 py-2.5 text-[16px] leading-5 text-[#2d3135] placeholder:text-[#77767e] focus:outline-none focus:ring-2 focus:ring-[#6cf8bb]"
                           placeholder="What needs to get done?"
                           value={quickInput}
                           onChange={(event) =>
@@ -2313,7 +2313,7 @@ export default function Page() {
                           </label>
                           <input
                             id="new-task-deadline"
-                            className="task-date-time-input block w-full min-w-0 max-w-full rounded-lg bg-[#f2f4f6] px-3 py-2.5 text-[12px] text-[#2d3135] focus:outline-none focus:ring-2 focus:ring-[#6cf8bb]"
+                            className="task-date-time-input block w-full min-w-0 max-w-full rounded-lg bg-[#f2f4f6] px-3 py-2.5 text-[16px] text-[#2d3135] focus:outline-none focus:ring-2 focus:ring-[#6cf8bb]"
                             type="date"
                             value={newTaskDeadline}
                             onChange={(event) =>
@@ -2333,7 +2333,7 @@ export default function Page() {
                           </label>
                           <input
                             id="new-task-deadline-time"
-                            className="task-date-time-input block w-full min-w-0 max-w-full rounded-lg bg-[#f2f4f6] px-3 py-2.5 text-[12px] text-[#2d3135] focus:outline-none focus:ring-2 focus:ring-[#6cf8bb]"
+                            className="task-date-time-input block w-full min-w-0 max-w-full rounded-lg bg-[#f2f4f6] px-3 py-2.5 text-[16px] text-[#2d3135] focus:outline-none focus:ring-2 focus:ring-[#6cf8bb]"
                             type="time"
                             value={newTaskDeadlineTime}
                             onChange={(event) =>
@@ -2353,7 +2353,7 @@ export default function Page() {
                           </label>
                           <select
                             id="new-task-type"
-                            className="w-full rounded-lg bg-[#f2f4f6] px-3 py-2.5 text-[12px] text-[#2d3135] focus:outline-none focus:ring-2 focus:ring-[#6cf8bb]"
+                            className="w-full rounded-lg bg-[#f2f4f6] px-3 py-2.5 text-[16px] text-[#2d3135] focus:outline-none focus:ring-2 focus:ring-[#6cf8bb]"
                             value={newTaskType}
                             onChange={(event) =>
                               setNewTaskType(
@@ -2386,7 +2386,7 @@ export default function Page() {
                           </label>
                           <select
                             id="new-task-priority"
-                            className="w-full rounded-lg bg-[#f2f4f6] px-3 py-2.5 text-[12px] text-[#2d3135] focus:outline-none focus:ring-2 focus:ring-[#6cf8bb]"
+                            className="w-full rounded-lg bg-[#f2f4f6] px-3 py-2.5 text-[16px] text-[#2d3135] focus:outline-none focus:ring-2 focus:ring-[#6cf8bb]"
                             value={newTaskPriority}
                             onChange={(event) =>
                               setNewTaskPriority(
