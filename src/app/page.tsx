@@ -379,6 +379,31 @@ type ActivityBackup = {
 
 const ACTIVITY_BACKUPS_PAGE_SIZE = 20;
 
+function getSavedTheme(userId?: string): boolean | undefined {
+  if (!userId) return undefined;
+
+  try {
+    const savedActivity =
+      window.localStorage.getItem(`${STORAGE_KEY}:${userId}`) ??
+      window.localStorage.getItem(STORAGE_KEY);
+    if (!savedActivity) return undefined;
+
+    const parsedActivity: unknown = JSON.parse(savedActivity);
+    if (
+      parsedActivity &&
+      typeof parsedActivity === "object" &&
+      "isDarkMode" in parsedActivity &&
+      typeof parsedActivity.isDarkMode === "boolean"
+    ) {
+      return parsedActivity.isDarkMode;
+    }
+  } catch (error) {
+    console.error("Unable to restore saved TverTask theme.", error);
+  }
+
+  return undefined;
+}
+
 function isCloudActivity(value: unknown): value is CloudActivity {
   if (!value || typeof value !== "object") return false;
   const activity = value as Record<string, unknown>;
@@ -537,7 +562,9 @@ export default function Page() {
         console.error("Unable to restore Supabase session.", error);
         setAuthError("Unable to restore your session. Please sign in again.");
       }
-      setUser(data.session?.user ?? null);
+      const sessionUser = data.session?.user ?? null;
+      setIsDarkMode(getSavedTheme(sessionUser?.id) ?? false);
+      setUser(sessionUser);
       setIsCloudLoaded(false);
       setActivityLoadError("");
       setAuthSessionVersion((version) => version + 1);
@@ -551,7 +578,9 @@ export default function Page() {
         setAuthError("");
         setAuthMessage("");
       }
-      setUser(session?.user ?? null);
+      const sessionUser = session?.user ?? null;
+      setIsDarkMode(getSavedTheme(sessionUser?.id) ?? false);
+      setUser(sessionUser);
       setIsCloudLoaded(false);
       setActivityLoadError("");
       setAuthSessionVersion((version) => version + 1);
@@ -563,6 +592,30 @@ export default function Page() {
       data.subscription.unsubscribe();
     };
   }, []);
+
+  useEffect(() => {
+    if (
+      !authReady ||
+      (user &&
+        !isPasswordRecovery &&
+        (!isCloudLoaded || loadedActivitySession !== authSessionVersion))
+    ) {
+      return;
+    }
+
+    document.documentElement.dataset.theme = isDarkMode ? "dark" : "light";
+    document
+      .querySelector('meta[name="theme-color"]')
+      ?.setAttribute("content", isDarkMode ? "#101426" : "#f8fafc");
+  }, [
+    authReady,
+    authSessionVersion,
+    isCloudLoaded,
+    isDarkMode,
+    isPasswordRecovery,
+    loadedActivitySession,
+    user,
+  ]);
 
   const submitAuth = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -1836,15 +1889,72 @@ export default function Page() {
       ],
     };
   }, [currentTime, taskCalendarMonth, taskList]);
-  if (!authReady) {
+  if (
+    !authReady ||
+    (user &&
+      !isPasswordRecovery &&
+      (!isCloudLoaded || loadedActivitySession !== authSessionVersion))
+  ) {
     return (
       <main
+        data-theme-loading="true"
         className={[
           "flex min-h-screen items-center justify-center px-5",
-          isDarkMode ? "bg-[#101426] text-[#c2c5e2]" : "bg-[#eff2f5] text-[#77767e]",
+          isDarkMode ? "bg-[#101426]" : "bg-[#eff2f5]",
         ].join(" ")}
       >
-        <p className="text-sm">Loading your account...</p>
+        <div
+          className={[
+            "w-full max-w-sm rounded-2xl p-6 text-center shadow-sm",
+            isDarkMode ? "bg-[#1e2238]" : "bg-[#fafafc]",
+          ].join(" ")}
+        >
+          <h1
+            className={[
+              "text-xl font-semibold",
+              isDarkMode ? "text-white" : "text-[#2d3135]",
+            ].join(" ")}
+          >
+            {activityLoadError ? "Unable to load your tasks" : "Loading your account..."}
+          </h1>
+          {activityLoadError ? (
+            <>
+              <p
+                role="alert"
+                className={[
+                  "mt-3 text-sm leading-relaxed",
+                  isDarkMode ? "text-[#fca5a5]" : "text-[#ba1a1a]",
+                ].join(" ")}
+              >
+                {activityLoadError}
+              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  setActivityLoadError("");
+                  setActivityLoadAttempt((attempt) => attempt + 1);
+                }}
+                className={[
+                  "mt-5 w-full rounded-lg px-4 py-2.5 text-sm font-semibold",
+                  isDarkMode
+                    ? "bg-[#6cf8bb] text-[#1e2238]"
+                    : "bg-[#006c49] text-white",
+                ].join(" ")}
+              >
+                Retry
+              </button>
+            </>
+          ) : authReady && user ? (
+            <p
+              className={[
+                "mt-2 text-sm",
+                isDarkMode ? "text-[#c2c5e2]" : "text-[#77767e]",
+              ].join(" ")}
+            >
+              Syncing your saved tasks securely.
+            </p>
+          ) : null}
+        </div>
       </main>
     );
   }
@@ -2086,73 +2196,6 @@ export default function Page() {
               : "I already have an account"}
           </button>
         </form>
-      </main>
-    );
-  }
-
-  if (
-    !isCloudLoaded ||
-    loadedActivitySession !== authSessionVersion
-  ) {
-    return (
-      <main
-        className={[
-          "flex min-h-screen items-center justify-center px-5",
-          isDarkMode ? "bg-[#101426]" : "bg-[#eff2f5]",
-        ].join(" ")}
-      >
-        <div
-          className={[
-            "w-full max-w-sm rounded-2xl p-6 text-center shadow-sm",
-            isDarkMode ? "bg-[#1e2238]" : "bg-[#fafafc]",
-          ].join(" ")}
-        >
-          <h1
-            className={[
-              "text-xl font-semibold",
-              isDarkMode ? "text-white" : "text-[#2d3135]",
-            ].join(" ")}
-          >
-            {activityLoadError ? "Unable to load your tasks" : "Loading your tasks..."}
-          </h1>
-          {activityLoadError ? (
-            <>
-              <p
-                role="alert"
-                className={[
-                  "mt-3 text-sm leading-relaxed",
-                  isDarkMode ? "text-[#fca5a5]" : "text-[#ba1a1a]",
-                ].join(" ")}
-              >
-                {activityLoadError}
-              </p>
-              <button
-                type="button"
-                onClick={() => {
-                  setActivityLoadError("");
-                  setActivityLoadAttempt((attempt) => attempt + 1);
-                }}
-                className={[
-                  "mt-5 w-full rounded-lg px-4 py-2.5 text-sm font-semibold",
-                  isDarkMode
-                    ? "bg-[#6cf8bb] text-[#1e2238]"
-                    : "bg-[#006c49] text-white",
-                ].join(" ")}
-              >
-                Retry
-              </button>
-            </>
-          ) : (
-            <p
-              className={[
-                "mt-2 text-sm",
-                isDarkMode ? "text-[#c2c5e2]" : "text-[#77767e]",
-              ].join(" ")}
-            >
-              Syncing your saved tasks securely.
-            </p>
-          )}
-        </div>
       </main>
     );
   }
