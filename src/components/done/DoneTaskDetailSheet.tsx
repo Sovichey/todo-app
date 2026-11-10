@@ -8,7 +8,7 @@ import {
   Trash2,
   Undo2,
 } from "lucide-react";
-import { useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 type CompletedTaskDetail = {
   id: number;
@@ -42,13 +42,31 @@ export default function DoneTaskDetailSheet({
   onClose,
   onAction,
 }: DoneTaskDetailSheetProps) {
-  const swipeStartRef = useRef<{ x: number; y: number } | null>(null);
+  const sheetRef = useRef<HTMLElement>(null);
+  const swipeStartRef = useRef<{ pointerId: number; y: number } | null>(null);
+  const touchStartYRef = useRef<number | null>(null);
+  const isTouchDraggingRef = useRef(false);
+  const isClosingRef = useRef(false);
+  const [isClosing, setIsClosing] = useState(false);
+
+  const closeSheet = useCallback(
+    (dragOffset = 0) => {
+      if (isClosingRef.current) return;
+      isClosingRef.current = true;
+      sheetRef.current?.style.setProperty(
+        "--sheet-exit-offset",
+        `${dragOffset}px`,
+      );
+      setIsClosing(true);
+    },
+    [],
+  );
 
   useEffect(() => {
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
+      if (event.key === "Escape") closeSheet();
     };
     window.addEventListener("keydown", handleKeyDown);
 
@@ -56,63 +74,170 @@ export default function DoneTaskDetailSheet({
       document.body.style.overflow = previousOverflow;
       window.removeEventListener("keydown", handleKeyDown);
     };
-  }, [onClose]);
+  }, [closeSheet]);
 
-  const dismissOnSwipe = (endX: number, endY: number) => {
-    const start = swipeStartRef.current;
-    swipeStartRef.current = null;
+  useEffect(() => {
+    const sheet = sheetRef.current;
+    if (!sheet) return;
+
+    const handleTouchStart = (event: TouchEvent) => {
+      if (isClosingRef.current || sheet.scrollTop > 0) return;
+      const touch = event.touches[0];
+      if (touch) touchStartYRef.current = touch.clientY;
+    };
+
+    const handleTouchMove = (event: TouchEvent) => {
+      const startY = touchStartYRef.current;
+      const touch = event.touches[0];
+      if (startY === null || !touch) return;
+
+      const dragOffset = touch.clientY - startY;
+      if (!isTouchDraggingRef.current && dragOffset <= 0) return;
+      if (!isTouchDraggingRef.current && sheet.scrollTop > 0) {
+        touchStartYRef.current = null;
+        return;
+      }
+
+      event.preventDefault();
+      isTouchDraggingRef.current = true;
+      sheet.getAnimations().forEach((animation) => animation.cancel());
+      sheet.style.transition = "none";
+      sheet.style.transform = `translateY(${Math.max(0, dragOffset)}px)`;
+    };
+
+    const finishTouchDrag = (event: TouchEvent) => {
+      const startY = touchStartYRef.current;
+      const touch = event.changedTouches[0];
+      touchStartYRef.current = null;
+
+      if (!isTouchDraggingRef.current || startY === null || !touch) {
+        isTouchDraggingRef.current = false;
+        return;
+      }
+
+      isTouchDraggingRef.current = false;
+      const dragOffset = touch.clientY - startY;
+      if (dragOffset > 120) {
+        closeSheet(dragOffset);
+        return;
+      }
+
+      sheet.style.transition = "transform 400ms cubic-bezier(0.22, 1, 0.36, 1)";
+      sheet.style.transform = "translateY(0)";
+    };
+
+    sheet.addEventListener("touchstart", handleTouchStart, { passive: true });
+    sheet.addEventListener("touchmove", handleTouchMove, { passive: false });
+    sheet.addEventListener("touchend", finishTouchDrag, { passive: true });
+    sheet.addEventListener("touchcancel", finishTouchDrag, { passive: true });
+
+    return () => {
+      sheet.removeEventListener("touchstart", handleTouchStart);
+      sheet.removeEventListener("touchmove", handleTouchMove);
+      sheet.removeEventListener("touchend", finishTouchDrag);
+      sheet.removeEventListener("touchcancel", finishTouchDrag);
+    };
+  }, [closeSheet]);
+
+  const startSheetClose = () => {
+    if (isClosingRef.current) return;
+    closeSheet();
+  };
+
+  const startSheetSwipe = (event: React.PointerEvent<HTMLElement>) => {
     if (
-      start &&
-      endY - start.y > 80 &&
-      endY - start.y > Math.abs(endX - start.x) * 1.2
+      isClosingRef.current ||
+      !event.isPrimary ||
+      event.pointerType !== "mouse" ||
+      event.button !== 0 ||
+      (event.target instanceof Element &&
+        event.target.closest("button, a, input, select, textarea"))
     ) {
-      onClose();
+      return;
+    }
+
+    event.preventDefault();
+    event.currentTarget.setPointerCapture(event.pointerId);
+    swipeStartRef.current = { pointerId: event.pointerId, y: event.clientY };
+    const sheet = sheetRef.current;
+    if (!sheet) return;
+    sheet.getAnimations().forEach((animation) => animation.cancel());
+    sheet.style.transition = "none";
+    sheet.style.transform = "translateY(0)";
+  };
+
+  const moveSheetSwipe = (event: React.PointerEvent<HTMLElement>) => {
+    const start = swipeStartRef.current;
+    const sheet = sheetRef.current;
+    if (!start || start.pointerId !== event.pointerId || !sheet) return;
+    sheet.style.transform = `translateY(${Math.max(0, event.clientY - start.y)}px)`;
+  };
+
+  const finishSheetSwipe = (event: React.PointerEvent<HTMLElement>) => {
+    const start = swipeStartRef.current;
+    const sheet = sheetRef.current;
+    if (!start || start.pointerId !== event.pointerId) return;
+    swipeStartRef.current = null;
+
+    const dragOffset = event.clientY - start.y;
+    if (dragOffset > 120) {
+      closeSheet(dragOffset);
+      return;
+    }
+
+    if (sheet) {
+      sheet.style.transition = "transform 400ms cubic-bezier(0.22, 1, 0.36, 1)";
+      sheet.style.transform = "translateY(0)";
+    }
+  };
+
+  const cancelSheetSwipe = (event: React.PointerEvent<HTMLElement>) => {
+    const start = swipeStartRef.current;
+    const sheet = sheetRef.current;
+    if (!start || start.pointerId !== event.pointerId) return;
+    swipeStartRef.current = null;
+    if (sheet) {
+      sheet.style.transition = "transform 400ms cubic-bezier(0.22, 1, 0.36, 1)";
+      sheet.style.transform = "translateY(0)";
     }
   };
 
   return (
     <div
       className="modal-backdrop fixed inset-0 z-[80] flex items-end justify-center bg-[#2d3135]/45 px-0"
-      onClick={onClose}
+      onClick={startSheetClose}
       role="presentation"
     >
       <section
+        ref={sheetRef}
         aria-labelledby="done-task-detail-title"
         aria-modal="true"
         className={[
           "done-task-detail-sheet max-h-[90dvh] w-full max-w-[480px] overflow-y-auto rounded-t-2xl p-5 pb-[calc(env(safe-area-inset-bottom)+1.25rem)] shadow-[0_16px_40px_rgba(25,28,30,0.2)]",
+          isClosing && "done-task-detail-sheet--closing",
           isDarkMode
             ? "bg-[#1e2238] text-[#f4f7ff]"
             : "bg-[#fafafc] text-[#2d3135]",
         ].join(" ")}
         onClick={(event) => event.stopPropagation()}
-        onPointerDown={(event) => {
-          if (event.pointerType === "touch") return;
-          swipeStartRef.current = { x: event.clientX, y: event.clientY };
-        }}
-        onPointerUp={(event) => {
-          if (event.pointerType === "touch") return;
-          dismissOnSwipe(event.clientX, event.clientY);
-        }}
-        onPointerCancel={() => {
-          swipeStartRef.current = null;
-        }}
-        onTouchStart={(event) => {
-          const touch = event.touches[0];
-          if (!touch) return;
-          swipeStartRef.current = { x: touch.clientX, y: touch.clientY };
-        }}
-        onTouchEnd={(event) => {
-          const touch = event.changedTouches[0];
-          if (!touch) return;
-          dismissOnSwipe(touch.clientX, touch.clientY);
-        }}
-        onTouchCancel={() => {
-          swipeStartRef.current = null;
+        onPointerDown={startSheetSwipe}
+        onPointerMove={moveSheetSwipe}
+        onPointerUp={finishSheetSwipe}
+        onPointerCancel={cancelSheetSwipe}
+        onAnimationEnd={(event) => {
+          if (
+            isClosingRef.current &&
+            event.target === event.currentTarget &&
+            event.animationName === "done-task-detail-exit"
+          ) {
+            onClose();
+          }
         }}
         role="dialog"
       >
-        <div className="mb-5 flex justify-center">
+        <div
+          className="mb-5 flex min-h-8 cursor-grab justify-center active:cursor-grabbing"
+        >
           <div
             aria-hidden="true"
             className="h-1.5 w-10 rounded-full bg-[#c7cbd0]"
