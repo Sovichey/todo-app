@@ -301,6 +301,40 @@ input {
 
 .done-task-detail-sheet {
   animation: done-task-detail-enter 400ms cubic-bezier(0.4, 0, 0.2, 1);
+  position: relative;
+  z-index: 1;
+}
+
+.done-task-detail-backdrop {
+  isolation: isolate;
+}
+
+.done-task-detail-backdrop::before {
+  position: absolute;
+  z-index: -1;
+  background-color: rgb(45 49 53 / 45%);
+  content: "";
+  inset: 0;
+  opacity: var(--done-backdrop-opacity, 1);
+  pointer-events: none;
+  transition: var(
+    --done-backdrop-transition,
+    opacity 400ms cubic-bezier(0.22, 1, 0.36, 1)
+  );
+}
+
+.done-task-detail-backdrop--closing::before {
+  animation: done-task-backdrop-exit 400ms cubic-bezier(0.4, 0, 0.2, 1) forwards;
+}
+
+@keyframes done-task-backdrop-exit {
+  from {
+    opacity: var(--done-backdrop-opacity, 1);
+  }
+
+  to {
+    opacity: 0;
+  }
 }
 
 @keyframes done-task-detail-enter {
@@ -329,8 +363,13 @@ input {
 
 @media (prefers-reduced-motion: reduce) {
   .done-task-detail-sheet,
-  .done-task-detail-sheet--closing {
+  .done-task-detail-sheet--closing,
+  .done-task-detail-backdrop--closing::before {
     animation-duration: 1ms;
+  }
+
+  .done-task-detail-backdrop::before {
+    transition-duration: 1ms;
   }
 }
 
@@ -820,7 +859,7 @@ input {
   color: rgb(30, 34, 56);
 }
 
-.app-dark .modal-backdrop {
+.app-dark .done-task-detail-backdrop::before {
   background-color: rgb(8 12 33 / 65%);
 }
 

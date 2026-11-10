@@ -42,12 +42,34 @@ export default function DoneTaskDetailSheet({
   onClose,
   onAction,
 }: DoneTaskDetailSheetProps) {
+  const backdropRef = useRef<HTMLDivElement>(null);
   const sheetRef = useRef<HTMLElement>(null);
   const swipeStartRef = useRef<{ pointerId: number; y: number } | null>(null);
   const touchStartYRef = useRef<number | null>(null);
   const isTouchDraggingRef = useRef(false);
   const isClosingRef = useRef(false);
   const [isClosing, setIsClosing] = useState(false);
+
+  const updateBackdropProgress = useCallback(
+    (dragOffset: number, animate = false) => {
+      const backdrop = backdropRef.current;
+      const sheet = sheetRef.current;
+      if (!backdrop || !sheet) return;
+      const progress = Math.min(
+        Math.max(dragOffset / sheet.offsetHeight, 0),
+        1,
+      );
+      backdrop.style.setProperty(
+        "--done-backdrop-opacity",
+        String(1 - progress),
+      );
+      backdrop.style.setProperty(
+        "--done-backdrop-transition",
+        animate ? "opacity 400ms cubic-bezier(0.22, 1, 0.36, 1)" : "none",
+      );
+    },
+    [],
+  );
 
   const closeSheet = useCallback(
     (dragOffset = 0) => {
@@ -102,7 +124,9 @@ export default function DoneTaskDetailSheet({
       isTouchDraggingRef.current = true;
       sheet.getAnimations().forEach((animation) => animation.cancel());
       sheet.style.transition = "none";
-      sheet.style.transform = `translateY(${Math.max(0, dragOffset)}px)`;
+      const positiveDragOffset = Math.max(0, dragOffset);
+      sheet.style.transform = `translateY(${positiveDragOffset}px)`;
+      updateBackdropProgress(positiveDragOffset);
     };
 
     const finishTouchDrag = (event: TouchEvent) => {
@@ -118,12 +142,14 @@ export default function DoneTaskDetailSheet({
       isTouchDraggingRef.current = false;
       const dragOffset = touch.clientY - startY;
       if (dragOffset > 120) {
+        updateBackdropProgress(dragOffset);
         closeSheet(dragOffset);
         return;
       }
 
       sheet.style.transition = "transform 400ms cubic-bezier(0.22, 1, 0.36, 1)";
       sheet.style.transform = "translateY(0)";
+      updateBackdropProgress(0, true);
     };
 
     sheet.addEventListener("touchstart", handleTouchStart, { passive: true });
@@ -137,7 +163,7 @@ export default function DoneTaskDetailSheet({
       sheet.removeEventListener("touchend", finishTouchDrag);
       sheet.removeEventListener("touchcancel", finishTouchDrag);
     };
-  }, [closeSheet]);
+  }, [closeSheet, updateBackdropProgress]);
 
   const startSheetClose = () => {
     if (isClosingRef.current) return;
@@ -164,13 +190,16 @@ export default function DoneTaskDetailSheet({
     sheet.getAnimations().forEach((animation) => animation.cancel());
     sheet.style.transition = "none";
     sheet.style.transform = "translateY(0)";
+    updateBackdropProgress(0);
   };
 
   const moveSheetSwipe = (event: React.PointerEvent<HTMLElement>) => {
     const start = swipeStartRef.current;
     const sheet = sheetRef.current;
     if (!start || start.pointerId !== event.pointerId || !sheet) return;
-    sheet.style.transform = `translateY(${Math.max(0, event.clientY - start.y)}px)`;
+    const dragOffset = Math.max(0, event.clientY - start.y);
+    sheet.style.transform = `translateY(${dragOffset}px)`;
+    updateBackdropProgress(dragOffset);
   };
 
   const finishSheetSwipe = (event: React.PointerEvent<HTMLElement>) => {
@@ -181,6 +210,7 @@ export default function DoneTaskDetailSheet({
 
     const dragOffset = event.clientY - start.y;
     if (dragOffset > 120) {
+      updateBackdropProgress(dragOffset);
       closeSheet(dragOffset);
       return;
     }
@@ -189,6 +219,7 @@ export default function DoneTaskDetailSheet({
       sheet.style.transition = "transform 400ms cubic-bezier(0.22, 1, 0.36, 1)";
       sheet.style.transform = "translateY(0)";
     }
+    updateBackdropProgress(0, true);
   };
 
   const cancelSheetSwipe = (event: React.PointerEvent<HTMLElement>) => {
@@ -200,11 +231,16 @@ export default function DoneTaskDetailSheet({
       sheet.style.transition = "transform 400ms cubic-bezier(0.22, 1, 0.36, 1)";
       sheet.style.transform = "translateY(0)";
     }
+    updateBackdropProgress(0, true);
   };
 
   return (
     <div
-      className="modal-backdrop fixed inset-0 z-[80] flex items-end justify-center bg-[#2d3135]/45 px-0"
+      ref={backdropRef}
+      className={[
+        "done-task-detail-backdrop modal-backdrop fixed inset-0 z-[80] flex items-end justify-center bg-transparent px-0",
+        isClosing && "done-task-detail-backdrop--closing",
+      ].join(" ")}
       onClick={startSheetClose}
       role="presentation"
     >
