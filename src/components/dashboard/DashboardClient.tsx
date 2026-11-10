@@ -1815,7 +1815,7 @@ export default function DashboardClient() {
       <main
         data-theme-loading="true"
         className={[
-          "flex min-h-screen items-center justify-center px-5",
+          "flex h-dvh min-h-0 w-full items-center justify-center overflow-hidden px-5",
           isDarkMode ? "bg-[#101426]" : "bg-[#eff2f5]",
         ].join(" ")}
       >
