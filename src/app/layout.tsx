@@ -17,7 +17,7 @@ export const metadata: Metadata = {
   description: "Todo task management dashboard",
   appleWebApp: {
     capable: true,
-    statusBarStyle: "black-translucent",
+    statusBarStyle: "default",
     title: "TverTask",
   },
   icons: {
@@ -101,6 +101,12 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
                 "content",
                 isDarkMode === true ? "#101426" : "#f8fafc"
               );
+              document
+                .querySelector('meta[name="apple-mobile-web-app-status-bar-style"]')
+                ?.setAttribute(
+                  "content",
+                  isDarkMode === true ? "black-translucent" : "default"
+                );
             } catch (error) {
               console.error("Unable to restore the saved theme before render.", error);
             }`,

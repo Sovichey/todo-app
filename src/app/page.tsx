@@ -607,6 +607,9 @@ export default function Page() {
     document
       .querySelector('meta[name="theme-color"]')
       ?.setAttribute("content", isDarkMode ? "#101426" : "#f8fafc");
+    document
+      .querySelector('meta[name="apple-mobile-web-app-status-bar-style"]')
+      ?.setAttribute("content", isDarkMode ? "black-translucent" : "default");
   }, [
     authReady,
     authSessionVersion,
