@@ -325,6 +325,32 @@ function getCompletionGroup(value?: string): CompletedTask["group"] {
   return "Earlier this week";
 }
 
+function formatElapsedTime(startValue: unknown, endValue: unknown) {
+  if (typeof startValue !== "string" || typeof endValue !== "string") {
+    return "Unavailable";
+  }
+
+  const startTime = new Date(startValue).getTime();
+  const endTime = new Date(endValue).getTime();
+  if (Number.isNaN(startTime) || Number.isNaN(endTime)) return "Unavailable";
+
+  const totalMinutes = Math.max(0, Math.floor((endTime - startTime) / 60000));
+  if (totalMinutes === 0) return "Less than a minute";
+
+  const days = Math.floor(totalMinutes / 1440);
+  const hours = Math.floor((totalMinutes % 1440) / 60);
+  const minutes = totalMinutes % 60;
+  const parts: string[] = [];
+
+  if (days > 0) parts.push(`${days} day${days === 1 ? "" : "s"}`);
+  if (hours > 0) parts.push(`${hours} hour${hours === 1 ? "" : "s"}`);
+  if (minutes > 0) {
+    parts.push(`${minutes} minute${minutes === 1 ? "" : "s"}`);
+  }
+
+  return parts.join(", ");
+}
+
 function normalizeCreatedAt(value: unknown) {
   if (typeof value === "string" && !Number.isNaN(new Date(value).getTime())) {
     return value;
@@ -369,15 +395,6 @@ type CloudActivity = {
   completedList: CompletedTask[];
   deletedList: DeletedTask[];
 };
-
-type ActivityBackup = {
-  id: number;
-  state: CloudActivity;
-  state_updated_at: string;
-  backed_up_at: string;
-};
-
-const ACTIVITY_BACKUPS_PAGE_SIZE = 20;
 
 function getSavedTheme(userId?: string): boolean | undefined {
   if (!userId) return undefined;
@@ -477,6 +494,8 @@ export default function Page() {
     action: "restore" | "delete";
     taskId: number;
   } | null>(null);
+  const [selectedCompletedTask, setSelectedCompletedTask] =
+    useState<CompletedTask | null>(null);
   const [selectedCalendarDay, setSelectedCalendarDay] = useState<string | null>(
     null,
   );
@@ -485,17 +504,6 @@ export default function Page() {
   const [isTaskCalendarOpen, setIsTaskCalendarOpen] = useState(false);
   const [isDarkMode, setIsDarkMode] = useState(false);
   const [isProfileOpen, setIsProfileOpen] = useState(false);
-  const [isActivityBackupsOpen, setIsActivityBackupsOpen] = useState(false);
-  const [activityBackups, setActivityBackups] = useState<ActivityBackup[]>([]);
-  const [activityBackupsCount, setActivityBackupsCount] = useState(0);
-  const [activityBackupsPage, setActivityBackupsPage] = useState(0);
-  const [activityBackupsRefresh, setActivityBackupsRefresh] = useState(0);
-  const [isActivityBackupsLoading, setIsActivityBackupsLoading] =
-    useState(false);
-  const [activityBackupsError, setActivityBackupsError] = useState("");
-  const [backupToRestore, setBackupToRestore] =
-    useState<ActivityBackup | null>(null);
-  const [isRestoringBackup, setIsRestoringBackup] = useState(false);
   const categoryChartColors = isDarkMode
     ? darkCategoryChartColors
     : lightCategoryChartColors;
@@ -511,6 +519,7 @@ export default function Page() {
   } | null>(null);
   const celebrationSequenceRef = useRef(0);
   const completionTimersRef = useRef<Map<number, number>>(new Map());
+  const doneDetailSwipeStartRef = useRef<{ x: number; y: number } | null>(null);
   const filterScrollRef = useRef<HTMLDivElement | null>(null);
   const notificationRef = useRef<HTMLDivElement | null>(null);
   const profileRef = useRef<HTMLDivElement | null>(null);
@@ -737,17 +746,21 @@ export default function Page() {
       }
       if (Array.isArray(parsedActivity.completedList)) {
         setCompletedList(
-          parsedActivity.completedList.map((task) => ({
-            ...task,
-            priority: normalizePriority(task.priority) ?? "Low",
-            createdMonth: normalizeCreatedMonth(task.createdMonth),
-            addedAt: normalizeCreatedAt(task.addedAt),
-            completedAtExact: normalizeCreatedAt(task.completedAtExact),
-            completedMonth: normalizeCompletedMonth(task.completedMonth),
-            group: task.completedAtExact
-              ? getCompletionGroup(task.completedAtExact)
-              : task.group,
-          })),
+          parsedActivity.completedList.map((task) => {
+            const addedAt = task.addedAt ?? task.createdAt;
+            return {
+              ...task,
+              priority: normalizePriority(task.priority) ?? "Low",
+              createdMonth: normalizeCreatedMonth(task.createdMonth),
+              addedAt: normalizeCreatedAt(addedAt),
+              completedAtExact: normalizeCreatedAt(task.completedAtExact),
+              completedMonth: normalizeCompletedMonth(task.completedMonth),
+              elapsed: formatElapsedTime(addedAt, task.completedAtExact),
+              group: task.completedAtExact
+                ? getCompletionGroup(task.completedAtExact)
+                : task.group,
+            };
+          }),
         );
       }
       if (Array.isArray(parsedActivity.deletedList)) {
@@ -954,115 +967,6 @@ export default function Page() {
     storageKey,
     user,
   ]);
-
-  useEffect(() => {
-    if (!isActivityBackupsOpen || !user || !supabase) return;
-
-    let isCancelled = false;
-    void supabase
-      .from("app_state_history")
-      .select("id, state, state_updated_at, backed_up_at", { count: "exact" })
-      .eq("user_id", user.id)
-      .order("backed_up_at", { ascending: false })
-      .order("id", { ascending: false })
-      .range(
-        activityBackupsPage * ACTIVITY_BACKUPS_PAGE_SIZE,
-        (activityBackupsPage + 1) * ACTIVITY_BACKUPS_PAGE_SIZE - 1,
-      )
-      .then(({ data, error, count }) => {
-        if (isCancelled) return;
-        if (error) {
-          console.error("Unable to load TverTask task backups.", error);
-          setActivityBackups([]);
-          setActivityBackupsError(
-            "Unable to load cloud backups. Make sure the backup SQL setup has been applied in Supabase, then retry.",
-          );
-          setIsActivityBackupsLoading(false);
-          return;
-        }
-
-        const backups = (data ?? []).filter(
-          (backup): backup is ActivityBackup =>
-            isCloudActivity(backup.state) &&
-            typeof backup.state_updated_at === "string" &&
-            typeof backup.backed_up_at === "string",
-        );
-        if (backups.length !== (data ?? []).length) {
-          setActivityBackups([]);
-          setActivityBackupsError(
-            "Some backup records could not be verified and were not shown. Contact support before restoring.",
-          );
-          setIsActivityBackupsLoading(false);
-          return;
-        }
-
-        setActivityBackups(backups);
-        setActivityBackupsCount(count ?? 0);
-        setActivityBackupsError("");
-        setIsActivityBackupsLoading(false);
-      }, (error: unknown) => {
-        if (isCancelled) return;
-        console.error("Unable to load TverTask task backups.", error);
-        setActivityBackups([]);
-        setActivityBackupsError(
-          "Unable to load cloud backups. Check your connection and retry.",
-        );
-        setIsActivityBackupsLoading(false);
-      });
-
-    return () => {
-      isCancelled = true;
-    };
-  }, [
-    activityBackupsPage,
-    activityBackupsRefresh,
-    isActivityBackupsOpen,
-    user,
-  ]);
-
-  const restoreActivityBackup = async () => {
-    if (!backupToRestore || !user || !supabase || isRestoringBackup) return;
-
-    setIsRestoringBackup(true);
-    setActivityBackupsError("");
-    try {
-      const { error } = await supabase
-        .from("app_state")
-        .upsert({
-          id: user.id,
-          user_id: user.id,
-          state: backupToRestore.state,
-          updated_at: new Date().toISOString(),
-        });
-
-      if (error) {
-        console.error(
-          "Unable to restore the selected TverTask backup.",
-          error,
-        );
-        setActivityBackupsError(
-          "The restore could not be confirmed. Check your current tasks and backup history before trying again.",
-        );
-        setIsRestoringBackup(false);
-        return;
-      }
-
-      skipCloudSaveRef.current = true;
-      applyActivity(backupToRestore.state, false);
-      setBackupToRestore(null);
-      setIsActivityBackupsOpen(false);
-      setActivityBackupsError(
-        "",
-      );
-    } catch (error) {
-      console.error("Unable to restore the selected TverTask backup.", error);
-      setActivityBackupsError(
-        "The restore could not be confirmed. Check your current tasks and backup history before trying again.",
-      );
-    } finally {
-      setIsRestoringBackup(false);
-    }
-  };
 
   useEffect(() => {
     if (
@@ -1343,6 +1247,7 @@ export default function Page() {
     if (!task) return;
 
     setTaskList((previous) => previous.filter((item) => item.id !== id));
+    const addedAt = normalizeCreatedAt(task.createdAt);
     const completedAtExact = new Date().toISOString();
     setCompletedList((previous) => [
       {
@@ -1351,13 +1256,13 @@ export default function Page() {
         category: task.category ?? "Work",
         priority: task.priority ?? "Low",
         added: "Added just now",
-        addedAt: normalizeCreatedAt(task.createdAt),
+        addedAt,
         createdMonth: normalizeCreatedMonth(task.createdMonth),
-        createdAt: normalizeCreatedAt(task.createdAt),
+        createdAt: addedAt,
         completedAt: "Today, just now",
         completedAtExact,
         completedMonth: currentMonthKey(),
-        elapsed: "Completed just now",
+        elapsed: formatElapsedTime(addedAt, completedAtExact),
         group: getCompletionGroup(completedAtExact),
       },
       ...previous,
@@ -1424,6 +1329,34 @@ export default function Page() {
     setDoneActionConfirm({ action, taskId });
   };
 
+  const dismissDoneDetailOnSwipe = (endX: number, endY: number) => {
+    const start = doneDetailSwipeStartRef.current;
+    doneDetailSwipeStartRef.current = null;
+    if (
+      start &&
+      endY - start.y > 80 &&
+      endY - start.y > Math.abs(endX - start.x) * 1.2
+    ) {
+      setSelectedCompletedTask(null);
+    }
+  };
+
+  useEffect(() => {
+    if (!selectedCompletedTask) return;
+
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setSelectedCompletedTask(null);
+    };
+    window.addEventListener("keydown", handleKeyDown);
+
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [selectedCompletedTask]);
+
   const confirmDoneAction = () => {
     if (!doneActionConfirm) return;
 
@@ -1433,6 +1366,7 @@ export default function Page() {
       handleDelete(doneActionConfirm.taskId);
     }
     setDoneActionConfirm(null);
+    setSelectedCompletedTask(null);
   };
 
   const handleDeleteActive = (id: number) => {
@@ -2221,11 +2155,16 @@ export default function Page() {
       )}
       <header
         className={[
-          "fixed inset-x-0 top-0 z-50 border-b backdrop-blur-xl",
+          "fixed inset-x-0 top-0 z-50 border-b backdrop-blur-xl transition-[background-color] duration-200",
           isDarkMode
-            ? "border-[#39415e] bg-[#101426]/90"
-            : "border-black/5 bg-[#eff2f5]/80",
+            ? "border-[#39415e]"
+            : "border-black/5",
         ].join(" ")}
+        style={{
+          backgroundColor: isDarkMode
+            ? "rgb(16 20 38 / 90%)"
+            : "rgb(248 250 252 / 80%)",
+        }}
       >
         <div className="mx-auto flex h-16 max-w-[480px] items-center justify-between px-5">
           <div className="flex items-center gap-3">
@@ -2375,22 +2314,6 @@ export default function Page() {
                     type="button"
                     onClick={() => {
                       setIsProfileOpen(false);
-                      setActivityBackupsError("");
-                      setIsActivityBackupsLoading(true);
-                      setActivityBackupsPage(0);
-                      setIsActivityBackupsOpen(true);
-                    }}
-                    className="flex w-full items-center gap-2 rounded-lg px-1 py-2.5 text-left text-[#46464d] transition-colors hover:bg-[#f2f4f6]"
-                  >
-                    <History className="h-4 w-4 text-[#006c49]" />
-                    <span className="text-[13px] font-medium leading-5">
-                      Task backup history
-                    </span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setIsProfileOpen(false);
                       setIsSignOutConfirmOpen(true);
                     }}
                     className="profile-sign-out flex w-full items-center gap-2 rounded-lg px-1 py-2.5 text-left transition-colors hover:bg-[#ffdad6]/40"
@@ -2443,182 +2366,6 @@ export default function Page() {
               </button>
             </div>
           </div>
-        </div>
-      )}
-
-      {isActivityBackupsOpen && (
-        <div
-          className="modal-backdrop fixed inset-0 z-[90] flex items-center justify-center bg-[#2d3135]/45 px-4 py-6"
-          onClick={() => {
-            setIsActivityBackupsOpen(false);
-            setBackupToRestore(null);
-          }}
-          role="presentation"
-        >
-          <section
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="task-backups-title"
-            className={[
-              "flex max-h-full w-full max-w-[440px] flex-col overflow-hidden rounded-xl p-4 shadow-[0_16px_40px_rgba(25,28,30,0.2)]",
-              isDarkMode ? "bg-[#1e2238] text-white" : "bg-[#fafafc] text-[#2d3135]",
-            ].join(" ")}
-            onClick={(event) => event.stopPropagation()}
-          >
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <h2
-                  id="task-backups-title"
-                  className="text-[17px] font-semibold"
-                >
-                  Task backup history
-                </h2>
-                <p className="mt-1 text-[12px] text-[#77767e]">
-                  Cloud snapshots are kept indefinitely. Restoring a snapshot
-                  first backs up your current tasks.
-                </p>
-              </div>
-              <button
-                type="button"
-                aria-label="Close task backup history"
-                onClick={() => {
-                  setIsActivityBackupsOpen(false);
-                  setBackupToRestore(null);
-                }}
-                className="rounded-full p-1 text-[#77767e] hover:bg-[#f2f4f6]"
-              >
-                <X className="h-5 w-5" />
-              </button>
-            </div>
-
-            {activityBackupsError && (
-              <div
-                role="alert"
-                className="mt-3 rounded-lg bg-[#ffdad6]/60 p-3 text-[12px] text-[#ba1a1a]"
-              >
-                {activityBackupsError}
-                <button
-                  type="button"
-                  onClick={() => {
-                    setActivityBackupsError("");
-                    setIsActivityBackupsLoading(true);
-                    setActivityBackupsRefresh((refresh) => refresh + 1);
-                  }}
-                  className="ml-2 font-semibold underline"
-                >
-                  Retry
-                </button>
-              </div>
-            )}
-
-            {backupToRestore && (
-              <div className="mt-3 rounded-lg border border-[#d8dce0] p-3">
-                <p className="text-[13px] font-semibold">
-                  Restore this snapshot?
-                </p>
-                <p className="mt-1 text-[12px] text-[#77767e]">
-                  This replaces your current task lists with the selected
-                  snapshot. Your current cloud data will be backed up first.
-                </p>
-                <div className="mt-3 flex justify-end gap-2">
-                  <button
-                    type="button"
-                    disabled={isRestoringBackup}
-                    onClick={() => setBackupToRestore(null)}
-                    className="rounded-md px-3 py-2 text-[11px] font-semibold text-[#46464d] hover:bg-[#f2f4f6] disabled:opacity-50"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="button"
-                    disabled={isRestoringBackup}
-                    onClick={() => void restoreActivityBackup()}
-                    className="rounded-md bg-[#006c49] px-3 py-2 text-[11px] font-semibold text-white disabled:opacity-50"
-                  >
-                    {isRestoringBackup ? "Restoring..." : "Restore snapshot"}
-                  </button>
-                </div>
-              </div>
-            )}
-
-            <div className="mt-3 min-h-0 flex-1 overflow-y-auto">
-              {isActivityBackupsLoading ? (
-                <p className="py-8 text-center text-[13px] text-[#77767e]">
-                  Loading backups...
-                </p>
-              ) : activityBackups.length === 0 && !activityBackupsError ? (
-                <p className="py-8 text-center text-[13px] text-[#77767e]">
-                  No cloud snapshots yet. A snapshot is created automatically
-                  before the next task-data change.
-                </p>
-              ) : (
-                <div className="flex flex-col gap-2">
-                  {activityBackups.map((backup) => (
-                    <div
-                      key={backup.id}
-                      className={[
-                        "flex items-center justify-between gap-3 rounded-lg p-3",
-                        isDarkMode ? "bg-[#282e47]" : "bg-[#f2f4f6]",
-                      ].join(" ")}
-                    >
-                      <div className="min-w-0">
-                        <p className="truncate text-[12px] font-semibold">
-                          {new Date(backup.backed_up_at).toLocaleString()}
-                        </p>
-                        <p className="mt-1 text-[11px] text-[#77767e]">
-                          {backup.state.taskList.length} active,{" "}
-                          {backup.state.completedList.length} completed,{" "}
-                          {backup.state.deletedList.length} deleted
-                        </p>
-                      </div>
-                      <button
-                        type="button"
-                        disabled={isRestoringBackup}
-                        onClick={() => setBackupToRestore(backup)}
-                        className="shrink-0 rounded-md border border-[#c7cbd0] px-2.5 py-1.5 text-[11px] font-semibold text-[#006c49] disabled:opacity-50"
-                      >
-                        Restore
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-
-            {activityBackupsCount > ACTIVITY_BACKUPS_PAGE_SIZE && (
-              <div className="mt-3 flex items-center justify-between border-t border-[#d8dce0] pt-3">
-                <button
-                  type="button"
-                  disabled={activityBackupsPage === 0 || isActivityBackupsLoading}
-                  onClick={() => {
-                    setIsActivityBackupsLoading(true);
-                    setActivityBackupsPage((page) => page - 1);
-                  }}
-                  className="rounded-md px-3 py-2 text-[11px] font-semibold text-[#006c49] disabled:opacity-40"
-                >
-                  Newer
-                </button>
-                <span className="text-[11px] text-[#77767e]">
-                  Page {activityBackupsPage + 1} of{" "}
-                  {Math.ceil(activityBackupsCount / ACTIVITY_BACKUPS_PAGE_SIZE)}
-                </span>
-                <button
-                  type="button"
-                  disabled={
-                    (activityBackupsPage + 1) * ACTIVITY_BACKUPS_PAGE_SIZE >=
-                      activityBackupsCount || isActivityBackupsLoading
-                  }
-                  onClick={() => {
-                    setIsActivityBackupsLoading(true);
-                    setActivityBackupsPage((page) => page + 1);
-                  }}
-                  className="rounded-md px-3 py-2 text-[11px] font-semibold text-[#006c49] disabled:opacity-40"
-                >
-                  Older
-                </button>
-              </div>
-            )}
-          </section>
         </div>
       )}
 
@@ -2783,6 +2530,168 @@ export default function Page() {
               )}
             </div>
           )}
+        {selectedCompletedTask && (
+          <div
+            className="modal-backdrop fixed inset-0 z-[80] flex items-end justify-center bg-[#2d3135]/45 px-0"
+            onClick={() => setSelectedCompletedTask(null)}
+            role="presentation"
+          >
+            <section
+              aria-labelledby="done-task-detail-title"
+              aria-modal="true"
+              className={[
+                "done-task-detail-sheet max-h-[90dvh] w-full max-w-[480px] overflow-y-auto rounded-t-2xl p-5 pb-[calc(env(safe-area-inset-bottom)+1.25rem)] shadow-[0_16px_40px_rgba(25,28,30,0.2)]",
+                isDarkMode
+                  ? "bg-[#1e2238] text-[#f4f7ff]"
+                  : "bg-[#fafafc] text-[#2d3135]",
+              ].join(" ")}
+              onClick={(event) => event.stopPropagation()}
+              onPointerDown={(event) => {
+                if (event.pointerType === "touch") return;
+                doneDetailSwipeStartRef.current = {
+                  x: event.clientX,
+                  y: event.clientY,
+                };
+              }}
+              onPointerUp={(event) => {
+                if (event.pointerType === "touch") return;
+                dismissDoneDetailOnSwipe(event.clientX, event.clientY);
+              }}
+              onPointerCancel={() => {
+                doneDetailSwipeStartRef.current = null;
+              }}
+              onTouchStart={(event) => {
+                const touch = event.touches[0];
+                if (!touch) return;
+                doneDetailSwipeStartRef.current = {
+                  x: touch.clientX,
+                  y: touch.clientY,
+                };
+              }}
+              onTouchEnd={(event) => {
+                const touch = event.changedTouches[0];
+                if (!touch) return;
+                dismissDoneDetailOnSwipe(touch.clientX, touch.clientY);
+              }}
+              onTouchCancel={() => {
+                doneDetailSwipeStartRef.current = null;
+              }}
+              role="dialog"
+            >
+              <div className="mb-5 flex justify-center">
+                <div
+                  aria-hidden="true"
+                  className="h-1.5 w-10 rounded-full bg-[#c7cbd0]"
+                />
+              </div>
+              <div className="w-full min-w-0">
+                <div className="mb-4 grid grid-cols-3 gap-2">
+                  <span className="done-detail-badge done-detail-priority flex min-w-0 flex-col justify-center rounded-xl border border-[#d8d5fa] bg-[#eeedff] px-2.5 py-2.5 text-[#29236f]">
+                    <span className="text-[9px] font-bold uppercase tracking-[0.08em] opacity-75">
+                      Priority
+                    </span>
+                    <span className="mt-1 truncate text-[13px] font-bold">
+                      {selectedCompletedTask.priority}
+                    </span>
+                  </span>
+                  <span className="done-detail-badge done-detail-category flex min-w-0 flex-col justify-center rounded-xl border border-[#dce1e9] bg-[#f0f2f6] px-2.5 py-2.5 text-[#374151]">
+                    <span className="text-[9px] font-bold uppercase tracking-[0.08em] opacity-75">
+                      Category
+                    </span>
+                    <span className="mt-1 truncate text-[13px] font-bold">
+                      {selectedCompletedTask.category}
+                    </span>
+                  </span>
+                  <span className="done-detail-badge done-task-detail-status flex min-w-0 flex-col justify-center rounded-xl border border-[#c6e8d6] bg-[#e4f6ec] px-2.5 py-2.5 text-[#006c49]">
+                    <span className="text-[9px] font-bold uppercase tracking-[0.08em] opacity-75">
+                      Status
+                    </span>
+                    <span className="mt-1 flex items-center gap-1 text-[13px] font-bold">
+                      <Check className="h-3.5 w-3.5 shrink-0" />
+                      Completed
+                    </span>
+                  </span>
+                </div>
+                <div className="done-task-title-panel rounded-2xl border border-[#e2e6ed] bg-[#f5f7fa] p-4">
+                  <p className="text-[10px] font-bold uppercase tracking-[0.1em] text-[#77767e]">
+                    Task title
+                  </p>
+                  <h2
+                    className="mt-1.5 break-words text-[22px] font-bold leading-snug tracking-[-0.02em] text-[#202536]"
+                    id="done-task-detail-title"
+                  >
+                    {selectedCompletedTask.title}
+                  </h2>
+                </div>
+              </div>
+
+              <dl className="done-task-detail-info mt-5 grid grid-cols-1 gap-3 rounded-xl bg-[#f2f4f6] p-4 text-[12px] sm:grid-cols-2">
+                <div>
+                  <dt className="flex items-center gap-1.5 font-semibold text-[#596273]">
+                    <CalendarDays className="h-4 w-4 shrink-0" />
+                    Created
+                  </dt>
+                  <dd className="mt-1.5 pl-[22px] font-medium leading-relaxed text-[#2d3135]">
+                    {formatExactDateTime(
+                      selectedCompletedTask.addedAt,
+                      selectedCompletedTask.added,
+                    )}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="flex items-center gap-1.5 font-semibold text-[#006c49]">
+                    <CheckCheck className="h-4 w-4 shrink-0" />
+                    Completed
+                  </dt>
+                  <dd className="mt-1.5 pl-[22px] font-medium leading-relaxed text-[#2d3135]">
+                    {formatExactDateTime(
+                      selectedCompletedTask.completedAtExact,
+                      selectedCompletedTask.completedAt,
+                    )}
+                  </dd>
+                </div>
+                <div className="done-task-duration col-span-full border-t border-[#d8dce0] pt-3">
+                  <dt className="flex items-center gap-1.5 font-semibold text-[#596273]">
+                    <Clock3 className="h-4 w-4 shrink-0" />
+                    Time to complete
+                  </dt>
+                  <dd className="mt-1.5 pl-[22px] text-[14px] font-bold leading-relaxed text-[#2d3135]">
+                    {selectedCompletedTask.elapsed}
+                  </dd>
+                </div>
+              </dl>
+
+              <div className="mt-5 grid grid-cols-2 gap-3">
+                <button
+                  type="button"
+                  onClick={() =>
+                    requestDoneActionConfirmation(
+                      "restore",
+                      selectedCompletedTask.id,
+                    )
+                  }
+                  className="done-detail-restore-button flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[#006c49] px-3 py-2.5 text-[13px] font-semibold text-white transition-colors hover:bg-[#005236]"
+                >
+                  <Undo2 className="h-4 w-4" />
+                  Restore
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    requestDoneActionConfirmation(
+                      "delete",
+                      selectedCompletedTask.id,
+                    )
+                  }
+                  className="done-detail-delete-button flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[#ffdad6] px-3 py-2.5 text-[13px] font-semibold text-[#ba1a1a] transition-colors hover:bg-[#ffc9c3]"
+                >
+                  <Trash2 className="h-4 w-4" />
+                  Delete
+                </button>
+              </div>
+            </section>
+          </div>
+        )}
         {doneActionConfirm && (
           <div
             className="modal-backdrop fixed inset-0 z-[80] flex items-center justify-center bg-[#2d3135]/35 px-5"
@@ -4406,27 +4315,17 @@ export default function Page() {
                       {isExpanded && (
                         <div className="flex flex-col gap-3">
                       {group.items.map((item) => (
-                        <article
+                        <button
+                          type="button"
                           key={item.id}
-                          className="rounded-xl bg-[#fafafc] p-3 shadow-sm transition-all"
+                          aria-label={`View completed task details for ${item.title}`}
+                          onClick={() => setSelectedCompletedTask(item)}
+                          className="w-full rounded-xl bg-[#fafafc] p-3 text-left shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#006c49]"
                         >
                           <div className="flex items-start gap-3">
-                            <button
-                              type="button"
-                              role="checkbox"
-                              aria-checked="true"
-                              aria-label={`Reopen ${item.title}`}
-                              onClick={() =>
-                                requestDoneActionConfirmation(
-                                  "restore",
-                                  item.id,
-                                )
-                              }
-                              className="done-checkbox mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#006c49] text-white shadow-sm transition-transform active:scale-90"
-                              title="Uncheck to reopen task"
-                            >
+                            <span className="done-checkbox mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#006c49] text-white shadow-sm">
                               <Check className="h-[16px] w-[16px] font-bold" />
-                            </button>
+                            </span>
                             <div className="min-w-0 flex-1">
                               <div className="flex flex-wrap items-center gap-2">
                                 <span className="done-task-priority rounded bg-[#e1e0ff] px-1.5 py-0.5 text-[10px] font-semibold text-[#07006c]">
@@ -4440,34 +4339,7 @@ export default function Page() {
                                 {item.title}
                               </p>
                             </div>
-                            <div className="flex items-center gap-1">
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  requestDoneActionConfirmation(
-                                    "restore",
-                                    item.id,
-                                  )
-                                }
-                                className="done-restore-button rounded-lg p-1.5 text-[#46464d] hover:bg-[#f2f4f6] hover:text-[#2d3135]"
-                                title="Restore task"
-                              >
-                                <Undo2 className="h-[18px] w-[18px]" />
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  requestDoneActionConfirmation(
-                                    "delete",
-                                    item.id,
-                                  )
-                                }
-                                className="delete-task-action rounded-lg p-1.5 text-[#46464d] hover:bg-[#ffdad6] hover:text-[#ba1a1a]"
-                                title="Delete permanently"
-                              >
-                                <Trash2 className="h-[18px] w-[18px]" />
-                              </button>
-                            </div>
+                            <ChevronRight className="mt-1 h-4 w-4 shrink-0 text-[#77767e]" />
                           </div>
                           <div className="mt-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t border-[#e6e8ea] pt-2 text-[11px] text-[#77767e]">
                             <span className="flex min-w-0 items-center gap-1">
@@ -4482,7 +4354,7 @@ export default function Page() {
                               )}
                             </span>
                           </div>
-                        </article>
+                        </button>
                       ))}
                         </div>
                       )}

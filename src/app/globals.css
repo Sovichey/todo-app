@@ -299,6 +299,28 @@ input {
   transition: none;
 }
 
+.done-task-detail-sheet {
+  animation: done-task-detail-enter 480ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes done-task-detail-enter {
+  from {
+    opacity: 0;
+    transform: translateY(28px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .done-task-detail-sheet {
+    animation-duration: 1ms;
+  }
+}
+
 .app-dark {
   color-scheme: dark;
   --category-chart-gap: #1e2238;
@@ -337,10 +359,6 @@ input {
 
 .app-light [class*="hover:bg-[#6cf8bb]"]:hover {
   background-color: var(--primary-green-subtle);
-}
-
-.app-light header[class*="bg-[#eff2f5]"] {
-  background-color: rgb(248 250 252 / 80%);
 }
 
 .app-light [class*="text-[#2d3135]"],
@@ -439,6 +457,70 @@ input {
 
 .app-dark .done-task-priority {
   color: #c0c1ff;
+}
+
+.app-dark .done-task-detail-info {
+  background-color: #282e47;
+}
+
+.app-dark .done-task-detail-info dt {
+  color: #cbd3ed;
+}
+
+.app-dark .done-task-detail-info dd {
+  color: #f4f7ff;
+}
+
+.app-dark .done-task-duration {
+  border-color: #464d6b;
+}
+
+.app-dark .done-detail-badge {
+  border-color: #464d6b;
+}
+
+.app-dark .done-detail-priority {
+  background-color: #30365a;
+  color: #d3d4ff;
+}
+
+.app-dark .done-detail-category {
+  background-color: #30364f;
+  color: #e2e7f5;
+}
+
+.app-dark .done-task-detail-status {
+  border-color: #31564c;
+  background-color: #263d3d;
+  color: #6cf8bb;
+}
+
+.app-dark .done-task-title-panel {
+  border-color: #39415e;
+  background-color: #252b42;
+}
+
+.app-dark .done-task-title-panel h2 {
+  color: #f4f7ff;
+}
+
+.app-dark .done-detail-restore-button {
+  background-color: #6cf8bb;
+  color: #1e2238;
+}
+
+.app-dark .done-detail-restore-button:hover {
+  background-color: #55dca2;
+}
+
+.app-dark .done-detail-delete-button {
+  background-color: #4b2931;
+  color: #ff8585;
+}
+
+.app-dark .done-detail-delete-button:hover {
+  background-color: #7f1d1d;
+  color: #ffffff;
 }
 
 .app-dark [class*="bg-\[\#eceef0\]"] {
@@ -828,10 +910,6 @@ input {
 
 .app-dark input::placeholder {
   color: #aab2cc;
-}
-
-.app-dark header {
-  background-color: rgb(16 20 38 / 88%);
 }
 
 .app-dark nav > div > div {

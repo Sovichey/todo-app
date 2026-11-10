@@ -33,7 +33,7 @@ Existing tasks in the browser are copied into the signed-in user's Supabase row 
 
 ## Automatic task backups
 
-The Supabase schema creates an append-only task history. Before a task-data change or deletion, the previous cloud snapshot is stored in `app_state_history` and retained indefinitely. Signed-in users can open **Profile → Task backup history** to browse snapshots and restore one; restoring also backs up the current snapshot first.
+The Supabase schema creates an append-only task history. Before a task-data change or deletion, the previous cloud snapshot is stored in `app_state_history` and retained indefinitely. These snapshots are not available to browse or restore from the app.
 
 For an existing Supabase project, run the updated `supabase-schema.sql` in the SQL Editor to enable backup capture and the restore history. Backups are stored in the same Supabase project as the live data, so also enable Supabase's project-level backups for protection against project or database loss.
 
