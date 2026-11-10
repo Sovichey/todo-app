@@ -326,7 +326,7 @@ export default function DoneTaskDetailSheet({
               <CalendarDays className="h-4 w-4 shrink-0" />
               Created
             </dt>
-            <dd className="mt-1.5 pl-[22px] font-medium leading-relaxed text-[#2d3135]">
+            <dd className="mt-1.5 pl-[22px] text-[14px] font-medium leading-relaxed text-[#2d3135]">
               {createdAtLabel}
             </dd>
           </div>
@@ -335,7 +335,7 @@ export default function DoneTaskDetailSheet({
               <CheckCheck className="h-4 w-4 shrink-0" />
               Completed
             </dt>
-            <dd className="mt-1.5 pl-[22px] font-medium leading-relaxed text-[#2d3135]">
+            <dd className="mt-1.5 pl-[22px] text-[14px] font-medium leading-relaxed text-[#2d3135]">
               {completedAtLabel}
             </dd>
           </div>
