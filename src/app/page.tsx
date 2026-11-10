@@ -2216,7 +2216,14 @@ export default function Page() {
           {activitySaveError}
         </div>
       )}
-      <header className="fixed inset-x-0 top-0 z-50 border-b border-black/5 bg-[#eff2f5]/80 backdrop-blur-xl">
+      <header
+        className={[
+          "fixed inset-x-0 top-0 z-50 border-b backdrop-blur-xl",
+          isDarkMode
+            ? "border-[#39415e] bg-[#101426]/90"
+            : "border-black/5 bg-[#eff2f5]/80",
+        ].join(" ")}
+      >
         <div className="mx-auto flex h-16 max-w-[480px] items-center justify-between px-5">
           <div className="flex items-center gap-3">
             <Image
@@ -2252,7 +2259,14 @@ export default function Page() {
                 )}
               </button>
               {isNotificationsOpen && (
-                <div className="notification-popover absolute right-0 top-11 z-40 w-64 rounded-xl border border-[#e6e8ea] bg-[#fafafc] p-3 shadow-[0_10px_24px_rgba(25,28,30,0.14)]">
+                <div
+                  className={[
+                    "notification-popover absolute right-0 top-11 z-40 w-64 rounded-xl border p-3 shadow-[0_10px_24px_rgba(25,28,30,0.14)]",
+                    isDarkMode
+                      ? "border-[#39415e] bg-[#1e2238]"
+                      : "border-[#e6e8ea] bg-[#fafafc]",
+                  ].join(" ")}
+                >
                   <div className="flex items-center justify-between">
                     <h2 className="notification-heading text-[13px] font-semibold text-[#2d3135]">
                       Notifications
@@ -2304,7 +2318,14 @@ export default function Page() {
                 <CircleUserRound className="h-5 w-5" />
               </button>
               {isProfileOpen && (
-                <div className="profile-popover absolute right-0 top-11 z-40 w-64 rounded-xl border border-[#e6e8ea] bg-[#fafafc] p-3 shadow-[0_10px_24px_rgba(25,28,30,0.14)]">
+                <div
+                  className={[
+                    "profile-popover absolute right-0 top-11 z-40 w-64 rounded-xl border p-3 shadow-[0_10px_24px_rgba(25,28,30,0.14)]",
+                    isDarkMode
+                      ? "border-[#39415e] bg-[#1e2238]"
+                      : "border-[#e6e8ea] bg-[#fafafc]",
+                  ].join(" ")}
+                >
                   <div className="border-b border-[#e6e8ea] px-1 pb-3">
                     <h2 className="profile-heading text-[14px] font-semibold leading-5 text-[#2d3135]">
                       Profile
@@ -3547,7 +3568,14 @@ export default function Page() {
                               <MoreVertical className="h-[18px] w-[18px]" />
                             </button>
                             {openTaskMenuId === task.id && (
-                              <div className="absolute right-0 top-11 z-30 flex w-32 flex-col overflow-hidden rounded-xl border border-[#e6e8ea] bg-[#fafafc] py-1 shadow-[0_10px_24px_rgba(25,28,30,0.14)]">
+                              <div
+                                className={[
+                                  "absolute right-0 top-11 z-30 flex w-32 flex-col overflow-hidden rounded-xl border py-1 shadow-[0_10px_24px_rgba(25,28,30,0.14)]",
+                                  isDarkMode
+                                    ? "border-[#39415e] bg-[#1e2238]"
+                                    : "border-[#e6e8ea] bg-[#fafafc]",
+                                ].join(" ")}
+                              >
                                 <button
                                   type="button"
                                   onClick={() => handleEditTask(task)}
