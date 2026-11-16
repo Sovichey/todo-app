@@ -3278,7 +3278,7 @@ export default function DashboardClient() {
                         type="button"
                         aria-label="Mark task complete"
                         onClick={() => completeTaskWithCelebration(task.id)}
-                        className="new-task-complete-checkbox mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#f2f4f6] text-transparent transition-colors hover:bg-[#6cf8bb] hover:text-[#00714d]"
+                        className="new-task-complete-checkbox mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 border-[#9ca3af] bg-[#f2f4f6] text-transparent transition-colors hover:bg-[#6cf8bb] hover:text-[#00714d]"
                       >
                         <Check className="h-[16px] w-[16px] font-bold" />
                       </button>
