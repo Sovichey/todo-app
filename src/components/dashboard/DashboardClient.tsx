@@ -3773,37 +3773,57 @@ export default function DashboardClient() {
                     )}
                   </div>
                   {selectedCalendarTasks.length > 0 && (
-                    <div className="analytics-selected-day mt-3 rounded-lg border border-[#b9efd3] bg-[#effdf5] p-3">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="analytics-selected-day-heading text-[11px] font-semibold leading-[normal] text-[#006c49]">
-                          Completed on{" "}
-                          {new Date(
-                            `${selectedCalendarDay}T00:00:00`,
-                          ).toLocaleDateString("en-US", {
-                            month: "short",
-                            day: "numeric",
-                          })}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => setSelectedCalendarDay(null)}
-                          className="analytics-selected-day-heading text-[11px] font-semibold leading-[normal] text-[#006c49] hover:text-[#004d35]"
-                          style={{ fontSize: "11px", lineHeight: "normal" }}
-                        >
-                          {selectedCalendarTasks.length} task
-                          {selectedCalendarTasks.length === 1 ? "" : "s"}
-                        </button>
-                      </div>
-                      <ul className="mt-2 flex list-disc flex-col gap-1 pl-4">
-                        {selectedCalendarTasks.map((title, index) => (
-                          <li
-                            key={`${selectedCalendarDay}-${index}`}
-                            className="analytics-selected-day-task text-[11px] text-[#46464d]"
+                    <div
+                      className="modal-backdrop fixed inset-0 z-[80] flex items-center justify-center bg-[#2d3135]/35 px-5"
+                      onClick={() => setSelectedCalendarDay(null)}
+                      role="presentation"
+                    >
+                      <section
+                        aria-labelledby="analytics-selected-day-title"
+                        aria-modal="true"
+                        className="analytics-selected-day w-full max-w-[360px] rounded-xl border border-[#b9efd3] bg-[#effdf5] p-4 shadow-[0_16px_40px_rgba(25,28,30,0.2)]"
+                        onClick={(event) => event.stopPropagation()}
+                        role="dialog"
+                      >
+                        <div className="flex items-start justify-between gap-3">
+                          <div>
+                            <h3
+                              className="analytics-selected-day-heading text-[14px] font-semibold text-[#006c49]"
+                              id="analytics-selected-day-title"
+                            >
+                              Completed on{" "}
+                              {new Date(
+                                `${selectedCalendarDay}T00:00:00`,
+                              ).toLocaleDateString("en-US", {
+                                month: "long",
+                                day: "numeric",
+                              })}
+                            </h3>
+                            <p className="analytics-selected-day-count mt-1 text-[11px] text-[#46464d]">
+                              {selectedCalendarTasks.length} completed task
+                              {selectedCalendarTasks.length === 1 ? "" : "s"}
+                            </p>
+                          </div>
+                          <button
+                            type="button"
+                            aria-label="Close completed tasks"
+                            onClick={() => setSelectedCalendarDay(null)}
+                            className="analytics-selected-day-heading rounded-full p-1 text-[#006c49] hover:bg-black/5"
                           >
-                            {title}
-                          </li>
-                        ))}
-                      </ul>
+                            <X className="h-4 w-4" />
+                          </button>
+                        </div>
+                        <ul className="mt-4 flex max-h-[50vh] list-disc flex-col gap-2 overflow-y-auto pl-4">
+                          {selectedCalendarTasks.map((title, index) => (
+                            <li
+                              key={`${selectedCalendarDay}-${index}`}
+                              className="analytics-selected-day-task text-[12px] text-[#46464d]"
+                            >
+                              {title}
+                            </li>
+                          ))}
+                        </ul>
+                      </section>
                     </div>
                   )}
                 </section>
