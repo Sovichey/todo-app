@@ -143,6 +143,7 @@ const darkCategoryChartColors: Record<Category, string> = {
   School: "#62b6ff",
 };
 const STORAGE_KEY = "focuspulse-activity";
+const TASK_SWIPE_COMPLETION_RATIO = 0.3;
 const supabase = getSupabaseBrowserClient();
 
 function formatDeadline(value: string) {
@@ -3140,18 +3141,20 @@ export default function DashboardClient() {
                       }
 
                       event.preventDefault();
+                      const swipeThreshold =
+                        gesture.width * TASK_SWIPE_COMPLETION_RATIO;
                       const offset = Math.min(
                         Math.max(0, -deltaX),
-                        gesture.width / 2,
+                        swipeThreshold,
                       );
-                      const isReady = -deltaX >= gesture.width / 2;
+                      const isReady = -deltaX >= swipeThreshold;
                       gesture.offset = offset;
                       const progress = Math.min(
                         1,
                         Math.max(
                           0,
-                          (offset - gesture.width * 0.15) /
-                            (gesture.width * 0.35),
+                          (offset - swipeThreshold * 0.5) /
+                            (swipeThreshold * 0.5),
                         ),
                       );
                       event.currentTarget.style.setProperty(
@@ -3186,7 +3189,8 @@ export default function DashboardClient() {
                         );
                         if (
                           gesture.isDragging &&
-                          gesture.offset >= gesture.width / 2
+                          gesture.offset >=
+                            gesture.width * TASK_SWIPE_COMPLETION_RATIO
                         ) {
                           completeTaskWithCelebration(task.id);
                         } else {
