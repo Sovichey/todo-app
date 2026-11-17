@@ -4349,7 +4349,7 @@ export default function DashboardClient() {
               ].join(" ")}
             >
               <span className="flex h-9 w-9 items-center justify-center rounded-full">
-                <CirclePlus className="h-6 w-6" strokeWidth={2.5} />
+                <CirclePlus className="h-6 w-6" />
               </span>
               <span className="mt-0.5 text-[11px] font-bold leading-3">
                 Add Task

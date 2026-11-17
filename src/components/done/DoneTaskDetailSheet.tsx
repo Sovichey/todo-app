@@ -1,12 +1,20 @@
 "use client";
 
 import {
+  BriefcaseBusiness,
   CalendarDays,
   Check,
   CheckCheck,
+  ClipboardCheck,
   Clock3,
+  Heart,
+  School,
+  Tag,
+  TrendingUp,
   Trash2,
   Undo2,
+  Users,
+  Wrench,
 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 
@@ -234,6 +242,71 @@ export default function DoneTaskDetailSheet({
     updateBackdropProgress(0, true);
   };
 
+  const CategoryIcon =
+    task.category === "Work"
+      ? BriefcaseBusiness
+      : task.category === "Personal"
+        ? Heart
+        : task.category === "School"
+          ? School
+          : task.category === "People"
+            ? Users
+            : task.category === "Strategy"
+              ? TrendingUp
+              : task.category === "Audit"
+                ? ClipboardCheck
+                : task.category === "Maintenance"
+                  ? Wrench
+                  : Tag;
+  const priorityStyle =
+    task.priority === "High"
+      ? isDarkMode
+        ? {
+            borderColor: "#7f1d1d",
+            backgroundColor: "#4b2931",
+            color: "#ff8585",
+          }
+        : {
+            borderColor: "#fecaca",
+            backgroundColor: "#fee2e2",
+            color: "#b91c1c",
+          }
+      : task.priority === "Medium"
+        ? isDarkMode
+          ? {
+              borderColor: "#8a5a20",
+              backgroundColor: "#47341f",
+              color: "#fbbf24",
+            }
+          : {
+              borderColor: "#fcd34d",
+              backgroundColor: "#fef3c7",
+              color: "#b45309",
+            }
+        : task.priority === "Low"
+          ? isDarkMode
+            ? {
+                borderColor: "#315780",
+                backgroundColor: "#1e3a5f",
+                color: "#7dd3fc",
+              }
+            : {
+                borderColor: "#bae6fd",
+                backgroundColor: "#e0f2fe",
+                color: "#0369a1",
+              }
+          : isDarkMode
+            ? {
+                borderColor: "#464d6b",
+                backgroundColor: "#30365a",
+                color: "#d3d4ff",
+              }
+            : {
+                borderColor: "#d8d5fa",
+                backgroundColor: "#eeedff",
+                color: "#29236f",
+              };
+
   return (
     <div
       ref={backdropRef}
@@ -281,11 +354,19 @@ export default function DoneTaskDetailSheet({
         </div>
         <div className="w-full min-w-0">
           <div className="mb-4 grid grid-cols-3 gap-2">
-            <span className="done-detail-badge done-detail-priority flex min-w-0 flex-col justify-center rounded-xl border border-[#d8d5fa] bg-[#eeedff] px-2.5 py-2.5 text-[#29236f]">
+            <span
+              className="done-detail-badge done-detail-priority flex min-w-0 flex-col justify-center rounded-xl border px-2.5 py-2.5"
+              style={priorityStyle}
+            >
               <span className="text-[9px] font-bold uppercase tracking-[0.08em] opacity-75">
                 Priority
               </span>
-              <span className="mt-1 truncate text-[13px] font-bold">
+              <span className="mt-1 flex items-center gap-1.5 truncate text-[13px] font-bold">
+                <span
+                  aria-hidden="true"
+                  className="h-1.5 w-1.5 shrink-0 rounded-full"
+                  style={{ backgroundColor: "currentColor" }}
+                />
                 {task.priority}
               </span>
             </span>
@@ -293,8 +374,12 @@ export default function DoneTaskDetailSheet({
               <span className="text-[9px] font-bold uppercase tracking-[0.08em] opacity-75">
                 Category
               </span>
-              <span className="mt-1 truncate text-[13px] font-bold">
-                {task.category}
+              <span className="mt-1 flex min-w-0 items-center gap-1.5 text-[13px] font-bold">
+                <CategoryIcon
+                  aria-hidden="true"
+                  className="h-3.5 w-3.5 shrink-0"
+                />
+                <span className="truncate">{task.category}</span>
               </span>
             </span>
             <span className="done-detail-badge done-task-detail-status flex min-w-0 flex-col justify-center rounded-xl border border-[#c6e8d6] bg-[#e4f6ec] px-2.5 py-2.5 text-[#006c49]">
