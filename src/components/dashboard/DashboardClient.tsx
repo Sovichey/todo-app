@@ -2117,6 +2117,38 @@ export default function DashboardClient() {
     );
   }
 
+  const overdueSectionHeader = (
+    <button
+      type="button"
+      aria-expanded={isOverdueExpanded}
+      aria-label={`${isOverdueExpanded ? "Collapse" : "Expand"} overdue tasks, ${taskSectionCounts.Overdue ?? 0} ${(taskSectionCounts.Overdue ?? 0) === 1 ? "task" : "tasks"}`}
+      onClick={() => setIsOverdueExpanded((expanded) => !expanded)}
+      className={[
+        "flex w-full items-center justify-between rounded-xl px-4 py-3 text-left",
+        isDarkMode ? "bg-[#1e2238] text-white" : "bg-[#ffffff] text-[#0F172A]",
+      ].join(" ")}
+    >
+      <span className="flex items-center gap-1.5">
+        <ChevronRight className={["h-4 w-4 transition-transform", isOverdueExpanded ? "rotate-90" : ""].join(" ")} />
+        <span className="text-[15px] font-semibold">Overdue</span>
+      </span>
+      <span className={["text-[11px] font-medium", isDarkMode ? "text-[#F87171]" : "text-[#B91C1C]"].join(" ")}>
+        {taskSectionCounts.Overdue ?? 0} {(taskSectionCounts.Overdue ?? 0) === 1 ? "task" : "tasks"}
+      </span>
+    </button>
+  );
+  const overdueEmptyMessage =
+    isOverdueExpanded && (taskSectionCounts.Overdue ?? 0) === 0 ? (
+      <p
+        className={[
+          "py-5 text-center text-sm",
+          isDarkMode ? "text-[#c2c5e2]" : "text-[#77767e]",
+        ].join(" ")}
+      >
+        No overdue tasks
+      </p>
+    ) : null;
+
   return (
     <div
       className={
@@ -2972,7 +3004,10 @@ export default function DashboardClient() {
             </div>
 
             {filteredTasks.length === 0 && activeTab === "new-task" ? (
-              <div className="flex flex-col items-center justify-center rounded-xl bg-[#fafafc] p-8 text-center shadow-sm">
+              <div className="flex flex-col gap-3">
+                {overdueSectionHeader}
+                {overdueEmptyMessage}
+                <div className="flex flex-col items-center justify-center rounded-xl bg-[#fafafc] p-8 text-center shadow-sm">
                 <div
                   className={[
                     "empty-state-icon mb-3 flex h-14 w-14 items-center justify-center rounded-full bg-[#6cf8bb] text-[#006c49]",
@@ -2994,9 +3029,12 @@ export default function DashboardClient() {
                     ? "Try a different search term or choose another filter."
                     : "All focus tasks have been achieved. Enjoy your momentum or plan ahead."}
                 </p>
+                </div>
               </div>
             ) : activeTab !== "analytics" ? (
               <div className="flex flex-col gap-3">
+                {overdueSectionHeader}
+                {overdueEmptyMessage}
                 {filteredTasks.map((task, index) => {
                   const activeSwipe =
                     swipingTask?.taskId === task.id ? swipingTask : null;
@@ -3027,7 +3065,7 @@ export default function DashboardClient() {
 
                   return (
                   <Fragment key={task.id}>
-                    {startsSection && (
+                    {startsSection && sectionLabel !== "Overdue" && (
                       sectionLabel === "Overdue" ? (
                         <button
                           type="button"
