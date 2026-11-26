@@ -3326,7 +3326,7 @@ export default function DashboardClient() {
                       </button>
                       <div className="min-w-0 flex-1">
                         <div className="flex items-start justify-between gap-2">
-                          <h2 className="text-[18px] font-semibold leading-tight tracking-[-0.01em] text-[#2d3135]">
+                          <h2 className="whitespace-pre-line break-words text-[18px] font-semibold leading-tight tracking-[-0.01em] text-[#2d3135]">
                             {task.title}
                           </h2>
                           <div
