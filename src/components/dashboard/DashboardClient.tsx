@@ -3065,7 +3065,7 @@ export default function DashboardClient() {
 
                   return (
                   <Fragment key={task.id}>
-                    {startsSection && sectionLabel !== "Overdue" && (
+                    {startsSection && (
                       sectionLabel === "Overdue" ? (
                         <button
                           type="button"
