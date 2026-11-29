@@ -3005,7 +3005,7 @@ export default function DashboardClient() {
 
             {filteredTasks.length === 0 && activeTab === "new-task" ? (
               <div className="flex flex-col gap-3">
-                {overdueSectionHeader}
+                {(taskSectionCounts.Overdue ?? 0) === 0 && overdueSectionHeader}
                 {overdueEmptyMessage}
                 <div className="flex flex-col items-center justify-center rounded-xl bg-[#fafafc] p-8 text-center shadow-sm">
                 <div
@@ -3033,7 +3033,7 @@ export default function DashboardClient() {
               </div>
             ) : activeTab !== "analytics" ? (
               <div className="flex flex-col gap-3">
-                {overdueSectionHeader}
+                {(taskSectionCounts.Overdue ?? 0) === 0 && overdueSectionHeader}
                 {overdueEmptyMessage}
                 {filteredTasks.map((task, index) => {
                   const activeSwipe =
