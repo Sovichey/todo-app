@@ -542,7 +542,7 @@ export default function DashboardClient() {
     if (!taskNameInput) return;
 
     taskNameInput.style.height = "auto";
-    taskNameInput.style.height = `${taskNameInput.scrollHeight}px`;
+    taskNameInput.style.height = `${Math.max(taskNameInput.scrollHeight, 44)}px`;
   }, [isAddFormOpen, quickInput]);
 
   useEffect(() => {
@@ -2689,7 +2689,7 @@ export default function DashboardClient() {
                           autoFocus
                           required
                           rows={1}
-                          className="w-full resize-none overflow-hidden rounded-lg bg-[#f2f4f6] px-3 py-2.5 text-[16px] leading-5 text-[#2d3135] placeholder:text-[#77767e] focus:outline-none focus:ring-2 focus:ring-[#6cf8bb]"
+                          className="min-h-11 w-full resize-none overflow-hidden rounded-lg bg-[#f2f4f6] px-3 py-2.5 text-[16px] leading-5 text-[#2d3135] placeholder:text-[#77767e] focus:outline-none focus:ring-2 focus:ring-[#6cf8bb]"
                           placeholder="What needs to get done?"
                           value={quickInput}
                           onChange={(event) =>
