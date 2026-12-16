@@ -165,7 +165,11 @@ function formatDeadline(value: string) {
   if (differenceInDays === 0) return "Today";
   if (differenceInDays === 1) return "Tomorrow";
 
-  return deadline.toLocaleDateString("en-GB");
+  return deadline.toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  });
 }
 
 function formatDeadlineTime(value?: string) {
